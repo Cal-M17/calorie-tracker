@@ -133,7 +133,7 @@ return{user,mem,hh,sets,foods,recs,ents,wts}}
 function applyData(d){const{user,mem,hh,sets,foods,recs,ents,wts}=d;HH=hh;
 S.foods=foods.map(x=>({id:x.id,name:x.name,k:+x.kcal,p:+x.protein,c:+x.carbs,f:+x.fat,fi:num(x.fibre),su:num(x.sugars),fr:num(x.free_sugars),sa:num(x.saturates),sl:num(x.salt),sg:+x.serving_g||0,bs:x.basis||"g",bu:x.serving_unit||"",bq:+x.serving_qty||0}));
 if(foods.length)HAS_SV="basis" in foods[0];
-S.recipes=recs.map(x=>({id:x.id,name:x.name,cooked:+x.cooked_weight_g||0,servings:+x.servings||1,ings:(x.recipe_ingredients||[]).sort((a,b)=>a.sort-b.sort).map(i=>({fid:i.food_id,g:+i.grams,...(i.unit?{u:i.unit}:{})}))}));
+S.recipes=recs.map(x=>({id:x.id,name:x.name,cooked:+x.cooked_weight_g||0,servings:+x.servings||1,ings:(x.recipe_ingredients||[]).sort((a,b)=>a.sort-b.sort).map(i=>({fid:i.food_id,g:+i.grams,...(i.unit?{u:i.unit}:{}),...(i.prep?{prep:i.prep}:{})}))}));
 S.profiles=mem.slice().sort((a,b)=>(b.user_id===user.id)-(a.user_id===user.id)).map(m=>{const s=sets.find(x=>x.user_id===m.user_id)||{};return{id:m.user_id,name:m.display_name,target:s.calorie_target||2000,mt:ne(s.macro_targets),nt:ne(s.nutrient_targets),gl:ne(s.goal),log:ents.filter(e=>e.user_id===m.user_id).map(rowToEntry),weights:wts.filter(w=>w.user_id===m.user_id).map(w=>({date:w.weigh_date,kg:+w.kg}))}});
 let sel=user.id;try{const c=localStorage.getItem("plate_cur");if(S.profiles.some(p=>p.id===c))sel=c}catch(e){}
 S.cur=sel;mark();READY=true;outboxRestore()}
@@ -157,7 +157,7 @@ catch(e){console.error(e);if(shown)status("Offline, showing saved data",true);el
 const EK=l=>JSON.stringify([l.date,l.meal,l.name,l.label,l.k,l.p,l.c,l.f,l.fi,l.su,l.fr,l.sa,l.sl,l.inc||null]);
 const FK=f=>JSON.stringify([f.name,f.k,f.p,f.c,f.f,f.fi??null,f.su??null,f.fr??null,f.sa??null,f.sl??null,f.sg||0,bsOf(f),f.bu||"",+f.bq||0]);
 let HAS_SV=null;const svc=f=>{const nd=bsOf(f)!=="g"||f.bu||+f.bq;return HAS_SV===true||nd?{basis:bsOf(f),serving_unit:f.bu||null,serving_qty:+f.bq||null}:{}};
-const RK=r=>JSON.stringify([r.name,r.cooked||0,r.servings||1,r.ings.map(i=>[i.fid,+i.g,i.u||""])]);
+const RK=r=>JSON.stringify([r.name,r.cooked||0,r.servings||1,r.ings.map(i=>[i.fid,+i.g,i.u||"",i.prep||""])]);
 const WK=w=>String(w.kg),SK=p=>JSON.stringify([p.target,p.mt??null,p.nt??null,p.gl??null]);
 let snap={f:new Map(),r:new Map(),e:new Map(),w:new Map(),s:""},busy=false,again=false,tm=null,dirty=false;
 function mark(){snap={f:new Map(S.foods.map(x=>[x.id,FK(x)])),r:new Map(S.recipes.map(x=>[x.id,RK(x)])),e:new Map(),w:new Map(),s:new Map()};S.profiles.forEach(p=>{p.log.forEach(l=>snap.e.set(l.id,EK(l)));p.weights.forEach(w=>snap.w.set(p.id+"|"+w.date,WK(w)));snap.s.set(p.id,SK(p))})}
@@ -204,7 +204,7 @@ const wd=chg(snap.w,wall,x=>String(x.kg),x=>x.k);
 await step(async()=>{if(fd.up.length){await ok(sb.from("foods").upsert(fd.up.map(f=>({id:f.id,household_id:HH,name:f.name,kcal:f.k,protein:f.p,carbs:f.c,fat:f.f,fibre:f.fi??null,sugars:f.su??null,...fsv(f.fr??null),saturates:f.sa??null,salt:f.sl??null,serving_g:f.sg||null,...svc(f),updated_at:now}))));if(fd.up.some(f=>"basis" in svc(f)))HAS_SV=true;fd.up.forEach(f=>snap.f.set(f.id,FK(f)))}});
 await step(async()=>{for(const r of rd.up){await ok(sb.from("recipes").upsert({id:r.id,household_id:HH,name:r.name,cooked_weight_g:r.cooked||null,servings:r.servings||1,updated_at:now}));
 await ok(sb.from("recipe_ingredients").delete().eq("recipe_id",r.id));
-if(r.ings.length)await ok(sb.from("recipe_ingredients").insert(r.ings.map((i,n)=>({recipe_id:r.id,food_id:i.fid,grams:+i.g,sort:n,...(i.u?{unit:i.u}:{})}))));snap.r.set(r.id,RK(r))}});
+if(r.ings.length)await ok(sb.from("recipe_ingredients").insert(r.ings.map((i,n)=>({recipe_id:r.id,food_id:i.fid,grams:+i.g,sort:n,...(i.u?{unit:i.u}:{}),...(i.prep?{prep:i.prep}:{})}))));snap.r.set(r.id,RK(r))}});
 await step(async()=>{await putEntries(all.filter(([l])=>!snap.e.has(l.id)),"insert")});
 await step(async()=>{await putEntries(all.filter(([l])=>snap.e.has(l.id)&&snap.e.get(l.id)!==EK(l)),"upsert")});
 await step(async()=>{if(wd.up.length){await ok(sb.from("weights").upsert(wd.up.map(x=>({user_id:x.p,weigh_date:x.date,kg:x.kg}))));wd.up.forEach(x=>snap.w.set(x.k,String(x.kg)))}});
@@ -283,7 +283,7 @@ function importLegacy(){const b=$("#bm");let d;try{d=JSON.parse($("#bk").value)}
 if(!d||(!Array.isArray(d.foods)&&!d.profiles)){b.textContent="That doesn’t look like a backup from this app.";return}
 const P=d.profiles?d.profiles[+$("#ip").value]:d,fm={};
 (d.foods||[]).forEach(f=>{let x=S.foods.find(y=>y.name.toLowerCase()===String(f.name).toLowerCase());if(!x){x={id:uid(),name:f.name,k:+f.k||0,p:+f.p||0,c:+f.c||0,f:+f.f||0,fi:f.fi??null,su:f.su??null,fr:f.fr??null,sa:f.sa??null,sl:f.sl??null,sg:+f.sg||0};S.foods.push(x)}fm[f.id]=x.id});
-(d.recipes||[]).forEach(r=>{if(S.recipes.some(y=>y.name.toLowerCase()===String(r.name).toLowerCase()))return;S.recipes.push({id:uid(),name:r.name,cooked:+r.cooked||0,servings:+r.servings||1,ings:(r.ings||[]).filter(i=>fm[i.fid]).map(i=>({fid:fm[i.fid],g:+i.g}))})});
+(d.recipes||[]).forEach(r=>{if(S.recipes.some(y=>y.name.toLowerCase()===String(r.name).toLowerCase()))return;S.recipes.push({id:uid(),name:r.name,cooked:+r.cooked||0,servings:+r.servings||1,ings:(r.ings||[]).filter(i=>fm[i.fid]).map(i=>({fid:fm[i.fid],g:+i.g,...(i.prep?{prep:i.prep}:{})}))})});
 let n=0,w=0;
 if(P){const key=l=>[l.date,l.name,l.label,Math.round(l.k)].join("|"),have=new Set(cp().log.map(key));
 (P.log||[]).forEach(l=>{if(have.has(key(l)))return;cp().log.push({id:uid(),date:l.date,meal:MEALS.includes(l.meal)?l.meal:"Snacks",name:l.name,label:l.label||"",k:+l.k||0,p:+l.p||0,c:+l.c||0,f:+l.f||0,fi:l.fi??null,su:l.su??null,fr:l.fr??null,sa:l.sa??null,sl:l.sl??null,inc:l.inc||null});n++});
@@ -523,7 +523,7 @@ e.innerHTML=h.length?h.map(([d,i])=>{const have=S.foods.some(f=>f.name===d.n);re
 function addDb(i){const d=DB[i];S.foods.push({id:uid(),name:d.n,k:d.k,p:d.p,c:d.c,f:d.f,sg:0});save();render()}
 function vRec(){const names=[...S.foods.map(f=>f.name),...DB.filter(d=>!S.foods.some(f=>f.name===d.n)).map(d=>d.n)];
 const dl=`<datalist id="fl">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`;
-const rows=draft.ings.map((i,k)=>{const f=S.foods.find(x=>x.id===i.fid),U=f?fUnits(f):[];return `<div class="ing"><input list="fl" placeholder="Search ingredient" value="${esc(i.name||"")}" onchange="pickIng(${k},this.value)"><input type="number" inputmode="decimal" placeholder="amount" value="${i.g}" oninput="draft.ings[${k}].g=this.value;sum()"><select aria-label="Unit"${f?"":" disabled"} onchange="setIngU(${k},this.selectedIndex)">${f?U.map(x=>`<option${x.u===i.u?" selected":""}>${esc(x.u)}</option>`).join(""):"<option>-</option>"}</select><button class="x" onclick="rmIng(${k})">✕</button></div>`}).join("");
+const rows=draft.ings.map((i,k)=>{const f=S.foods.find(x=>x.id===i.fid),U=f?fUnits(f):[];return `<div><div class="ing"><input list="fl" placeholder="Search ingredient" value="${esc(i.name||"")}" onchange="pickIng(${k},this.value)"><input type="number" inputmode="decimal" placeholder="amount" value="${i.g}" oninput="draft.ings[${k}].g=this.value;sum()"><select aria-label="Unit"${f?"":" disabled"} onchange="setIngU(${k},this.selectedIndex)">${f?U.map(x=>`<option${x.u===i.u?" selected":""}>${esc(x.u)}</option>`).join(""):"<option>-</option>"}</select><button class="x" onclick="rmIng(${k})">✕</button></div><input placeholder="Prep, e.g. diced" value="${esc(i.prep||"")}" oninput="draft.ings[${k}].prep=this.value" style="width:100%;margin:-2px 0 8px"></div>`}).join("");
 const its=items().filter(i=>i.t==="Recipes");
 return `<h2>${draft.id?"Edit recipe":"Recipes"}</h2><div class="card">${dl}<input placeholder="Recipe name" value="${esc(draft.name)}" oninput="draft.name=this.value" style="margin-bottom:10px">${rows}
 <button class="alt" onclick="draft.ings.push({fid:'',g:'',name:''});render()">Add ingredient</button>
@@ -539,10 +539,10 @@ function pickIng(k,v){const n=v.trim().toLowerCase();let f=S.foods.find(x=>x.nam
 draft.ings[k].name=f?f.name:v;draft.ings[k].fid=f?f.id:"";draft.ings[k].u=f?fUnits(f)[0].u:"";render()}
 function setIngU(k,idx){const f=S.foods.find(x=>x.id===draft.ings[k].fid);if(!f)return;const U=fUnits(f);if(U[idx])draft.ings[k].u=U[idx].u;sum()}
 function rmIng(k){draft.ings.splice(k,1);if(!draft.ings.length)draft.ings.push({fid:"",g:"",name:""});render()}
-function editRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;draft={id:x.id,name:x.name,ings:x.ings.map(i=>{const f=S.foods.find(a=>a.id===i.fid),U=f?fUnits(f):[],m=f&&i.u?U.find(y=>y.u.toLowerCase()===i.u.toLowerCase()):null;return{fid:i.fid,g:i.g,name:f?f.name:"",u:f?(m?m.u:(i.u?U[0].u:baseU(f))):""}}),cooked:x.cooked||"",servings:x.servings||""};render();scrollTo(0,0)}
+function editRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;draft={id:x.id,name:x.name,ings:x.ings.map(i=>{const f=S.foods.find(a=>a.id===i.fid),U=f?fUnits(f):[],m=f&&i.u?U.find(y=>y.u.toLowerCase()===i.u.toLowerCase()):null;return{fid:i.fid,g:i.g,name:f?f.name:"",u:f?(m?m.u:(i.u?U[0].u:baseU(f))):"",prep:i.prep||""}}),cooked:x.cooked||"",servings:x.servings||""};render();scrollTo(0,0)}
 function cancelEdit(){draft=blank();render()}
 function addRec(){const bad=draft.ings.find(i=>(i.name||"").trim()&&!i.fid);if(bad){$("#sum").textContent=`“${bad.name}” isn’t in your foods. Add it in the Foods tab first.`;return}
-const ings=draft.ings.filter(i=>i.fid&&+i.g>0).map(i=>{const f=S.foods.find(a=>a.id===i.fid),u=f&&i.u&&i.u!==baseU(f)?i.u:undefined;return u?{fid:i.fid,g:+i.g,u}:{fid:i.fid,g:+i.g}});if(!draft.name.trim()||!ings.length){$("#sum").textContent="Add a name and at least one ingredient with an amount.";return}
+const ings=draft.ings.filter(i=>i.fid&&+i.g>0).map(i=>{const f=S.foods.find(a=>a.id===i.fid),u=f&&i.u&&i.u!==baseU(f)?i.u:undefined,prep=(i.prep||"").trim();return{fid:i.fid,g:+i.g,...(u?{u}:{}),...(prep?{prep}:{})}});if(!draft.name.trim()||!ings.length){$("#sum").textContent="Add a name and at least one ingredient with an amount.";return}
 const tt=rt({ings});if(tt.miss){$("#sum").textContent="An ingredient uses a unit its food no longer has. Pick the unit again.";return}if(tt.wu&&!(+draft.cooked>0)){$("#sum").textContent="Add a cooked weight in g, because some ingredients have no weight.";return}
 const x={id:draft.id||uid(),name:draft.name.trim(),ings,cooked:+draft.cooked||0,servings:+draft.servings||1},i=S.recipes.findIndex(a=>a.id===x.id);if(i>=0)S.recipes[i]=x;else S.recipes.push(x);draft=blank();save();render()}
 function delRec(id){S.recipes=S.recipes.filter(x=>x.id!==id);save();render()}
