@@ -97,6 +97,34 @@ body:not(.ready) nav{display:none}
 .mtop button{padding:8px 14px}
 .mtl{display:flex;align-items:center;gap:12px}.mtl b{font-size:20px}
 .card>.addbox{margin:0;padding:0;border:0}
+
+/* Recipe book (browse + detail) */
+.bkchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.bkchips button{flex:none;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600}
+.bkchips button.on{background:var(--ac);color:var(--on);border-color:var(--ac)}
+.bkchips button small{opacity:.7;font-weight:500;margin-left:4px}
+.bkcard{cursor:pointer}
+.bktop{display:flex;align-items:flex-start;gap:12px}
+.bkav{flex:none;width:44px;height:44px;border-radius:12px;background:var(--bg);border:1px solid var(--bd);color:var(--ac);display:flex;align-items:center;justify-content:center;font-family:"Fraunces",Georgia,serif;font-weight:700;font-size:21px}
+.bktitle{flex:1;min-width:0}
+.bktitle h3{margin:0;font-size:17px;line-height:1.25}
+.bktitle small{margin-top:3px}
+.bkkcal{display:flex;align-items:baseline;gap:7px;margin-top:12px}
+.bkkcal b{font-family:"Fraunces",Georgia,serif;font-weight:700;font-size:40px;line-height:.95;letter-spacing:-.02em}
+.bkkcal span{color:var(--mu);font-size:13px;font-weight:600;white-space:nowrap}
+.bksplit{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--bd);margin:10px 0}
+.bksplit i{display:block;height:100%}
+.bkfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--bd);padding-top:12px}
+.bkfoot small{margin:0}
+.bkfoot .acts{display:flex;gap:6px;flex:none}
+.bking{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:10px 0;border-top:1px solid var(--bd)}
+.bking:first-of-type{border-top:0;padding-top:2px}
+.bking:last-of-type{padding-bottom:2px}
+.bking .nm{flex:1;min-width:0}
+.bking .nm small{display:block}
+.bking .amt{flex:none;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;min-width:86px}
+.bkmsg{border-color:var(--ac)}
+.bkmsg b{color:var(--ac)}
 </style></head><body><main><div id="pb"></div><div id="banner"></div><div id="app"></div></main>
 <div id="pm" class="pm" hidden onclick="closePlus()"></div>
 <div id="em" class="em" hidden onclick="edClose()"></div>
@@ -122,18 +150,20 @@ async function fetchData(user){
 const mem=await ok(sb.from("household_members").select("household_id,user_id,display_name"));
 const mr=mem.find(m=>m.user_id===user.id);if(!mr)throw new Error("Your account isn’t linked to a household yet.");
 const ids=mem.map(m=>m.user_id),hh=mr.household_id;
-const[sets,foods,recs,ents,wts]=await Promise.all([
+const measuresP=fetchAll(()=>sb.from("food_measures").select("*").order("id")).catch(()=>[]);
+const[sets,foods,recs,ents,wts,measures]=await Promise.all([
 ok(sb.from("user_settings").select("*").in("user_id",ids)),
 fetchAll(()=>sb.from("foods").select("*").order("id")),
 fetchAll(()=>sb.from("recipes").select("*, recipe_ingredients(*)").order("id")),
 fetchAll(()=>sb.from("entries").select("*").eq("household_id",hh).order("id")),
-fetchAll(()=>sb.from("weights").select("*").in("user_id",ids).order("weigh_date"))]);
+fetchAll(()=>sb.from("weights").select("*").in("user_id",ids).order("weigh_date")),measuresP]);
 if(ids.some(id=>!sets.some(s=>s.user_id===id)))sb.from("user_settings").upsert(ids.map(u=>({user_id:u})),{onConflict:"user_id",ignoreDuplicates:true}).then(()=>{},()=>{});
-return{user,mem,hh,sets,foods,recs,ents,wts}}
-function applyData(d){const{user,mem,hh,sets,foods,recs,ents,wts}=d;HH=hh;
-S.foods=foods.map(x=>({id:x.id,name:x.name,k:+x.kcal,p:+x.protein,c:+x.carbs,f:+x.fat,fi:num(x.fibre),su:num(x.sugars),fr:num(x.free_sugars),sa:num(x.saturates),sl:num(x.salt),sg:+x.serving_g||0,bs:x.basis||"g",bu:x.serving_unit||"",bq:+x.serving_qty||0}));
+return{user,mem,hh,sets,foods,recs,ents,wts,measures}}
+function applyData(d){const{user,mem,hh,sets,foods,recs,ents,wts,measures}=d;HH=hh;
+const ms=Array.isArray(measures)?measures:[];
+S.foods=foods.map(x=>({id:x.id,name:x.name,k:+x.kcal,p:+x.protein,c:+x.carbs,f:+x.fat,fi:num(x.fibre),su:num(x.sugars),fr:num(x.free_sugars),sa:num(x.saturates),sl:num(x.salt),sg:+x.serving_g||0,bs:x.basis||"g",bu:x.serving_unit||"",bq:+x.serving_qty||0,measures:ms.filter(m=>m.food_id===x.id).map(m=>({u:String(m.unit||"").trim(),g:+m.grams_per_unit||0})).filter(m=>m.u&&m.g>0).sort((a,b)=>a.u.localeCompare(b.u))}));
 if(foods.length)HAS_SV="basis" in foods[0];
-S.recipes=recs.map(x=>({id:x.id,name:x.name,cooked:+x.cooked_weight_g||0,servings:+x.servings||1,ings:(x.recipe_ingredients||[]).sort((a,b)=>a.sort-b.sort).map(i=>({fid:i.food_id,g:+i.grams,...(i.unit?{u:i.unit}:{}),...(i.prep?{prep:i.prep}:{})}))}));
+S.recipes=recs.map(x=>({id:x.id,name:x.name,notes:x.notes||"",cooked:+x.cooked_weight_g||0,servings:+x.servings||1,ings:(x.recipe_ingredients||[]).sort((a,b)=>a.sort-b.sort).map(i=>({fid:i.food_id,g:+i.grams,...(i.unit?{u:i.unit}:{}),...(i.prep?{prep:i.prep}:{})}))}));
 S.profiles=mem.slice().sort((a,b)=>(b.user_id===user.id)-(a.user_id===user.id)).map(m=>{const s=sets.find(x=>x.user_id===m.user_id)||{};return{id:m.user_id,name:m.display_name,target:s.calorie_target||2000,mt:ne(s.macro_targets),nt:ne(s.nutrient_targets),gl:ne(s.goal),log:ents.filter(e=>e.user_id===m.user_id).map(rowToEntry),weights:wts.filter(w=>w.user_id===m.user_id).map(w=>({date:w.weigh_date,kg:+w.kg}))}});
 let sel=user.id;try{const c=localStorage.getItem("plate_cur");if(S.profiles.some(p=>p.id===c))sel=c}catch(e){}
 S.cur=sel;mark();READY=true;outboxRestore()}
@@ -157,7 +187,7 @@ catch(e){console.error(e);if(shown)status("Offline, showing saved data",true);el
 const EK=l=>JSON.stringify([l.date,l.meal,l.name,l.label,l.k,l.p,l.c,l.f,l.fi,l.su,l.fr,l.sa,l.sl,l.inc||null]);
 const FK=f=>JSON.stringify([f.name,f.k,f.p,f.c,f.f,f.fi??null,f.su??null,f.fr??null,f.sa??null,f.sl??null,f.sg||0,bsOf(f),f.bu||"",+f.bq||0]);
 let HAS_SV=null;const svc=f=>{const nd=bsOf(f)!=="g"||f.bu||+f.bq;return HAS_SV===true||nd?{basis:bsOf(f),serving_unit:f.bu||null,serving_qty:+f.bq||null}:{}};
-const RK=r=>JSON.stringify([r.name,r.cooked||0,r.servings||1,r.ings.map(i=>[i.fid,+i.g,i.u||"",i.prep||""])]);
+const RK=r=>JSON.stringify([r.name,r.cooked||0,r.servings||1,r.notes||"",r.ings.map(i=>[i.fid,+i.g,i.u||"",i.prep||""])]);
 const WK=w=>String(w.kg),SK=p=>JSON.stringify([p.target,p.mt??null,p.nt??null,p.gl??null]);
 let snap={f:new Map(),r:new Map(),e:new Map(),w:new Map(),s:""},busy=false,again=false,tm=null,dirty=false;
 function mark(){snap={f:new Map(S.foods.map(x=>[x.id,FK(x)])),r:new Map(S.recipes.map(x=>[x.id,RK(x)])),e:new Map(),w:new Map(),s:new Map()};S.profiles.forEach(p=>{p.log.forEach(l=>snap.e.set(l.id,EK(l)));p.weights.forEach(w=>snap.w.set(p.id+"|"+w.date,WK(w)));snap.s.set(p.id,SK(p))})}
@@ -202,7 +232,7 @@ const all=[];S.profiles.forEach(p=>p.log.forEach(l=>all.push([l,p.id])));
 const wall=[];S.profiles.forEach(p=>p.weights.forEach(w=>wall.push({p:p.id,date:w.date,kg:w.kg,k:p.id+"|"+w.date})));
 const wd=chg(snap.w,wall,x=>String(x.kg),x=>x.k);
 await step(async()=>{if(fd.up.length){await ok(sb.from("foods").upsert(fd.up.map(f=>({id:f.id,household_id:HH,name:f.name,kcal:f.k,protein:f.p,carbs:f.c,fat:f.f,fibre:f.fi??null,sugars:f.su??null,...fsv(f.fr??null),saturates:f.sa??null,salt:f.sl??null,serving_g:f.sg||null,...svc(f),updated_at:now}))));if(fd.up.some(f=>"basis" in svc(f)))HAS_SV=true;fd.up.forEach(f=>snap.f.set(f.id,FK(f)))}});
-await step(async()=>{for(const r of rd.up){await ok(sb.from("recipes").upsert({id:r.id,household_id:HH,name:r.name,cooked_weight_g:r.cooked||null,servings:r.servings||1,updated_at:now}));
+await step(async()=>{for(const r of rd.up){await ok(sb.from("recipes").upsert({id:r.id,household_id:HH,name:r.name,notes:r.notes||null,cooked_weight_g:r.cooked||null,servings:r.servings||1,updated_at:now}));
 await ok(sb.from("recipe_ingredients").delete().eq("recipe_id",r.id));
 if(r.ings.length)await ok(sb.from("recipe_ingredients").insert(r.ings.map((i,n)=>({recipe_id:r.id,food_id:i.fid,grams:+i.g,sort:n,...(i.u?{unit:i.u}:{}),...(i.prep?{prep:i.prep}:{})}))));snap.r.set(r.id,RK(r))}});
 await step(async()=>{await putEntries(all.filter(([l])=>!snap.e.has(l.id)),"insert")});
@@ -211,7 +241,7 @@ await step(async()=>{if(wd.up.length){await ok(sb.from("weights").upsert(wd.up.m
 for(const p of S.profiles){await step(async()=>{const sk=SK(p);if(sk!==snap.s.get(p.id)){await ok(sb.from("user_settings").upsert({user_id:p.id,calorie_target:p.target,macro_targets:p.mt||{},nutrient_targets:p.nt||{},goal:p.gl||{},updated_at:now}));snap.s.set(p.id,sk)}})}
 await step(async()=>{const ids=new Set(all.map(([l])=>l.id)),de=[...snap.e.keys()].filter(k=>!ids.has(k));if(de.length){await ok(sb.from("entries").delete().in("id",de));de.forEach(k=>snap.e.delete(k))}});
 await step(async()=>{if(rd.del.length){await ok(sb.from("recipes").delete().in("id",rd.del));rd.del.forEach(k=>snap.r.delete(k))}});
-await step(async()=>{if(fd.del.length){await ok(sb.from("foods").delete().in("id",fd.del));fd.del.forEach(k=>snap.f.delete(k))}});
+await step(async()=>{if(fd.del.length){try{await ok(sb.from("food_measures").delete().in("food_id",fd.del))}catch(e){console.warn("food_measures cleanup skipped",e)}await ok(sb.from("foods").delete().in("id",fd.del));fd.del.forEach(k=>snap.f.delete(k))}});
 await step(async()=>{for(const k of wd.del){const[u,d]=k.split("|");await ok(sb.from("weights").delete().eq("user_id",u).eq("weigh_date",d));snap.w.delete(k)}});
 if(errs.length)throw errs.find(e=>/free_sugars/i.test(errText(e)))||errs[0]}
 let off=[],chat={msgs:[],busy:false,draft:"",deep:false};
@@ -283,14 +313,15 @@ function importLegacy(){const b=$("#bm");let d;try{d=JSON.parse($("#bk").value)}
 if(!d||(!Array.isArray(d.foods)&&!d.profiles)){b.textContent="That doesn’t look like a backup from this app.";return}
 const P=d.profiles?d.profiles[+$("#ip").value]:d,fm={};
 (d.foods||[]).forEach(f=>{let x=S.foods.find(y=>y.name.toLowerCase()===String(f.name).toLowerCase());if(!x){x={id:uid(),name:f.name,k:+f.k||0,p:+f.p||0,c:+f.c||0,f:+f.f||0,fi:f.fi??null,su:f.su??null,fr:f.fr??null,sa:f.sa??null,sl:f.sl??null,sg:+f.sg||0};S.foods.push(x)}fm[f.id]=x.id});
-(d.recipes||[]).forEach(r=>{if(S.recipes.some(y=>y.name.toLowerCase()===String(r.name).toLowerCase()))return;S.recipes.push({id:uid(),name:r.name,cooked:+r.cooked||0,servings:+r.servings||1,ings:(r.ings||[]).filter(i=>fm[i.fid]).map(i=>({fid:fm[i.fid],g:+i.g,...(i.prep?{prep:i.prep}:{})}))})});
+(d.recipes||[]).forEach(r=>{if(S.recipes.some(y=>y.name.toLowerCase()===String(r.name).toLowerCase()))return;S.recipes.push({id:uid(),name:r.name,notes:r.notes||"",cooked:+r.cooked||0,servings:+r.servings||1,ings:(r.ings||[]).filter(i=>fm[i.fid]).map(i=>({fid:fm[i.fid],g:+i.g,...(i.prep?{prep:i.prep}:{})}))})});
 let n=0,w=0;
 if(P){const key=l=>[l.date,l.name,l.label,Math.round(l.k)].join("|"),have=new Set(cp().log.map(key));
 (P.log||[]).forEach(l=>{if(have.has(key(l)))return;cp().log.push({id:uid(),date:l.date,meal:MEALS.includes(l.meal)?l.meal:"Snacks",name:l.name,label:l.label||"",k:+l.k||0,p:+l.p||0,c:+l.c||0,f:+l.f||0,fi:l.fi??null,su:l.su??null,fr:l.fr??null,sa:l.sa??null,sl:l.sl??null,inc:l.inc||null});n++});
 (P.weights||[]).forEach(x=>{if(!cp().weights.some(y=>y.date===x.date)){cp().weights.push({date:x.date,kg:+x.kg});w++}});
 if(P.target)S.target=+P.target;if(P.mt)cp().mt=P.mt;if(P.nt)cp().nt=P.nt;if(P.gl)cp().gl=P.gl}
 save();render();$("#bm").textContent=`Imported ${n} entries and ${w} weigh-ins. Foods and recipes were merged by name.`}
-let tab="today",date=today(),add={id:"",u:"",amt:"1",q:"",meal:autoMeal(),alt:false,amt2:"1"},draft={name:"",ings:[{fid:"",g:""}],cooked:"",servings:""};
+let tab="today",date=today(),add={id:"",u:"",amt:"1",q:"",meal:autoMeal(),alt:false,amt2:"1"},draft={name:"",notes:"",ings:[{fid:"",g:""}],cooked:"",servings:""};
+let bk={q:"",f:"all",id:null,msg:""};
 const M=["k","p","c","f"],N=["fi","su","fr","sa","sl"];let dq="",fd={};
 const DB=`Whole milk|64|3.4|4.5|3.9
 Semi-skimmed milk|46|3.5|4.7|1.7
@@ -336,7 +367,19 @@ const ownU=f=>{const u=String((f&&f.bu)||"").trim();return u&&!/^(serving|g|ml)$
 function fUnits(f){const bs=bsOf(f),bu=ownU(f),bq=+f.bq>0?+f.bq:1,sg=+f.sg||0,U=[],add=(u,x)=>{if(u&&x>0&&!U.some(y=>y.u.toLowerCase()===u.toLowerCase()))U.push({u,f:x})};
 if(bs==="s"){if(bu)add(bu,1/bq);add("serving",1);if(sg>0)add("g",1/sg)}
 else{if(sg>0){if(bu)add(bu,sg/bq);add("serving",sg)}add(bs,1)}
+const ms=Array.isArray(f&&f.measures)?f.measures:[];
+ms.forEach(m=>{const g=+m.g||0,u=String(m.u||"").trim();if(!u||!(g>0))return;if(bs==="s"){if(sg>0)add(u,g/sg)}else add(u,g)});
+const fac=u=>{const x=U.find(y=>y.u.toLowerCase()===u);return x?x.f:0},tb=fac("tbsp"),ts=fac("tsp");
+if(tb>0)add("tsp",tb/3);else if(ts>0)add("tbsp",ts*3);
+if(bs==="ml")add("cup",240);
 return U}
+// Convert an amount between units of the same food so the weight stays the same.
+// U is a fUnits() list; each factor is the amount of the food's base unit in 1 unit.
+const facOf=(U,u)=>{const x=(U||[]).find(y=>y.u.toLowerCase()===String(u||"").toLowerCase());return x?+x.f:0};
+const rAmt=n=>{if(!(n>0))return"0";let v=Math.round(n*100)/100;if(v>0)return String(v);v=Math.round(n*10000)/10000;return String(v)};
+const convAmt=(U,oldU,newU,amt)=>{const a=+amt;if(!(a>0))return amt;const of=facOf(U,oldU),nf=facOf(U,newU);if(!(of>0)||!(nf>0))return amt;return rAmt(a*of/nf)};
+const gramsPerUnit=(f,u)=>{const x=facOf(fUnits(f),u),bs=bsOf(f);if(!(x>0))return 0;return bs==="s"?(+f.sg>0?x*+f.sg:0):x};
+const gramsOf=(f,u,a)=>{if(!(a>0))return 0;return a*gramsPerUnit(f,u)};
 function rt(x){const t={k:0,p:0,c:0,f:0,w:0,fi:0,su:0,fr:0,sa:0,sl:0,x:{},h:{},wu:0,ml:0,miss:0};x.ings.forEach(i=>{const f=S.foods.find(a=>a.id===i.fid),q=+i.g||0;if(!f||!q)return;
 const un=fUnits(f),u=i.u?un.find(y=>y.u.toLowerCase()===String(i.u).toLowerCase()):null;if(i.u&&!u){t.miss=1;return}
 const b=q*(u?u.f:1),bs=bsOf(f),ref=bs==="s"?1:100;
@@ -348,7 +391,7 @@ if(bs==="s"){it.pl="per "+(bu?`${r1(bq)} ${bu}`:"serving");it.pk=per.k;it.svt=(b
 else if(sg){it.pl=bu?`per ${r1(bq)} ${bu} (${r(sg)} ${bs})`:`per serving (${r(sg)} ${bs})`;it.pk=per.k*sg/100;it.svt="1 serving = "+(bu?`${r1(bq)} ${bu} (${r(sg)} ${bs})`:`${r(sg)} ${bs}`)}
 else{it.pl=`per 100 ${bs}`;it.pk=per.k;it.svt=`Values are per 100 ${bs}`}
 return it});
-S.recipes.forEach(x=>{const t=rt(x),w=+x.cooked||(t.wu?0:t.w);if(!w)return;const per={};M.forEach(m=>per[m]=t[m]/w*100);const inc={};N.forEach(n=>{per[n]=t.h[n]?t[n]/w*100:null;if(t.h[n]&&t.x[n])inc[n]=1});const sg=w/(+x.servings||1);a.push({id:x.id,name:x.name,t:"Recipes",per,inc,bs:"g",ref:100,units:[{u:"serving",f:sg},{u:"g",f:1}],sg,sgw:sg,pl:`per serving (${r(sg)} g)`,pk:per.k*sg/100,svt:`1 serving is ${r(sg)} g`})});
+S.recipes.forEach(x=>{const t=rt(x),w=+x.cooked||(t.wu?0:t.w);if(!w)return;const per={};M.forEach(m=>per[m]=t[m]/w*100);const inc={};N.forEach(n=>{per[n]=t.h[n]?t[n]/w*100:null;if(t.h[n]&&t.x[n])inc[n]=1});const sg=w/(+x.servings||1);a.push({id:x.id,name:x.name,notes:x.notes||"",t:"Recipes",per,inc,bs:"g",ref:100,units:[{u:"serving",f:sg},{u:"g",f:1}],sg,sgw:sg,pl:`per serving (${r(sg)} g)`,pk:per.k*sg/100,svt:`1 serving is ${r(sg)} g`})});
 return a.sort((a,b)=>a.name.localeCompare(b.name))}
 const mac=(it,g)=>{const R=it.ref||100,o={};M.forEach(m=>o[m]=it.per[m]*g/R);N.forEach(n=>o[n]=it.per[n]==null?null:it.per[n]*g/R);o.inc=it.inc||null;return o};
 const DEF={m:"pct",p:25,c:45,f:30,kg:1.6,gp:150,gc:200,gf:60},PR=[["UK guide",15,50,35],["Balanced",25,45,30],["High protein",30,40,30],["Lower carb",30,25,45]];
@@ -390,14 +433,71 @@ return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</but
 <div class="card">${addBox(m)}</div>
 <div class="card"><h3>${m} entries</h3>${E.length?entRows(E):'<div class="empty">Nothing logged yet.</div>'}</div>`}
 function closePlus(){$("#pm").hidden=true}
-function vBook(){return `<div class="card"><h2 style="margin:0 0 6px">Recipe book</h2><p class="empty" style="padding:0 0 12px">Placeholder. Recipe cards will live here once we decide how they should look.</p><button onclick="goTab('rec')">Open recipes</button></div>`}
+function bkSplit(p,c,f){const pk=p*4,ck=c*4,fk=f*9,t=pk+ck+fk||1;return{p:r(pk/t*100),c:r(ck/t*100),f:r(fk/t*100)}}
+function bkRec(id){return S.recipes.find(x=>x.id===id)}
+function bkIt(id){return items().find(i=>i.t==="Recipes"&&i.id===id)}
+function bkPer(it){return mac(it,it.sg)}
+function bkHay(x){const r=bkRec(x.id);if(!r)return x.name.toLowerCase();
+return (x.name+" "+r.ings.map(i=>{const f=S.foods.find(a=>a.id===i.fid);return (f?f.name:"")+" "+(i.prep||"")}).join(" ")).toLowerCase()}
+function bkShown(){const q=bk.q.trim().toLowerCase();return items().filter(i=>i.t==="Recipes").filter(i=>{const m=bkPer(i);
+if(bk.f==="protein"&&m.p<35)return false;
+if(bk.f==="under500"&&m.k>=500)return false;
+if(q&&bkHay(i).indexOf(q)===-1)return false;return true})}
+function bkCard(i){const m=bkPer(i),sp=bkSplit(m.p,m.c,m.f),x=bkRec(i.id),sv=x?+x.servings||1:1;
+return `<div class="card bkcard" onclick="bkOpen('${i.id}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bkOpen('${i.id}')}">
+<div class="bktop"><div class="bkav" aria-hidden="true">${esc(i.name.charAt(0))}</div><div class="bktitle"><h3>${esc(i.name)}</h3><small>${sv} serving${sv===1?"":"s"} &middot; ${r(i.sg)} g each</small></div></div>
+<div class="bkkcal"><b>${r(m.k)}</b><span>kcal / serving</span></div>
+<div class="ms" style="margin-top:6px"><span><i style="background:var(--p)"></i>P ${r1(m.p)} g</span><span><i style="background:var(--c)"></i>C ${r1(m.c)} g</span><span><i style="background:var(--f)"></i>F ${r1(m.f)} g</span>${m.fi!=null?`<span><i style="background:var(--ac)"></i>Fibre ${r1(m.fi)} g</span>`:""}</div>
+<div class="bksplit" aria-hidden="true"><i style="width:${sp.p}%;background:var(--p)"></i><i style="width:${sp.c}%;background:var(--c)"></i><i style="width:${sp.f}%;background:var(--f)"></i></div>
+<div class="bkfoot"><small>Protein ${sp.p}% &middot; carbs ${sp.c}% &middot; fat ${sp.f}% of kcal</small><div class="acts"><button class="alt" onclick="event.stopPropagation();bkEdit('${i.id}')">Edit</button><button onclick="event.stopPropagation();bookLog('${i.id}')">Log a serving</button></div></div></div>`}
+function bkListHTML(){const list=bkShown(),all=items().filter(i=>i.t==="Recipes").length;
+if(!all)return `<div class="card"><div class="empty">No recipes yet. Add foods first, then combine them in the recipe editor.</div><div class="seg" style="margin-top:10px"><button onclick="goTab('rec')">Open recipes</button></div></div>`;
+if(!list.length)return `<div class="card"><div class="empty"><b>No recipes match</b>Try a different search, or clear the filters to see the whole book.</div><div class="seg" style="margin-top:10px"><button onclick="bkClear()">Clear search &amp; filters</button></div></div>`;
+return list.map(bkCard).join("")}
+function bkIngAmt(i){const u=(i.u||"").trim();return u?`${rAmt(+i.g||0)} ${esc(u)}`:`${rAmt(+i.g||0)} g`}
+function bkDetail(x){const it=bkIt(x.id);if(!it)return `<div class="card"><div class="empty">That recipe is no longer in the book.</div><button onclick="bkBack()">Back to the book</button></div>`;
+const t=rt(x),w=+x.cooked||(t.wu?0:t.w),sv=+x.servings||1,m=bkPer(it),sp=bkSplit(m.p,m.c,m.f);
+const ings=x.ings.map(i=>{const f=S.foods.find(a=>a.id===i.fid);
+return `<div class="bking"><span class="nm">${esc(f?f.name:"Unknown ingredient")}${i.prep?`<small>${esc(i.prep)}</small>`:""}</span><span class="amt">${bkIngAmt(i)}</span></div>`}).join("");
+return `<div class="mtop"><button class="alt" onclick="bkBack()">&lsaquo; All recipes</button></div>
+${bk.msg?`<div class="card bkmsg"><b>Logged</b><small style="margin-top:4px">${esc(bk.msg)}</small></div>`:""}
+<div class="card"><div class="bktop"><div class="bkav" style="width:56px;height:56px;border-radius:14px;font-size:27px" aria-hidden="true">${esc(x.name.charAt(0))}</div><div class="bktitle"><h2 style="margin:0;font-size:25px;line-height:1.15">${esc(x.name)}</h2><small>${sv} serving${sv===1?"":"s"} &middot; ${r(it.sg)} g each &middot; ${r(w)} g cooked in total</small></div></div>
+<div class="bkkcal"><b>${r(m.k)}</b><span>kcal per serving</span></div>
+<div class="ms" style="margin-top:6px"><span><i style="background:var(--p)"></i>P ${r1(m.p)} g</span><span><i style="background:var(--c)"></i>C ${r1(m.c)} g</span><span><i style="background:var(--f)"></i>F ${r1(m.f)} g</span>${m.fi!=null?`<span><i style="background:var(--ac)"></i>Fibre ${r1(m.fi)} g</span>`:""}</div>
+<div class="bksplit" aria-hidden="true"><i style="width:${sp.p}%;background:var(--p)"></i><i style="width:${sp.c}%;background:var(--c)"></i><i style="width:${sp.f}%;background:var(--f)"></i></div>
+<small>Share of calories: protein ${sp.p}%, carbs ${sp.c}%, fat ${sp.f}%</small></div>
+<div class="card"><h3>Whole batch</h3>
+<div class="row"><div><b>${r(t.k)} kcal</b><small>whole batch</small></div><b>P ${r1(t.p)} g &middot; C ${r1(t.c)} g &middot; F ${r1(t.f)} g</b></div>
+<div class="row"><div><b>${r(w)} g</b><small>total cooked weight</small></div><b>${sv} serving${sv===1?"":"s"}</b></div>
+<div class="row"><div><b>${r(it.sg)} g</b><small>per serving</small></div><b>${r(m.k)} kcal</b></div></div>
+<div class="card"><h3>Ingredients &mdash; whole batch</h3>${ings||'<div class="empty">No ingredients.</div>'}</div>
+${x.notes?`<div class="card"><h3>Notes</h3><div style="white-space:pre-line">${esc(x.notes)}</div></div>`:""}
+<div class="card"><h3>Log a serving</h3><small style="margin-bottom:10px">Logs 1 serving (${r(it.sg)} g, ${r(m.k)} kcal) to ${esc(autoMeal())} for ${esc(cp().name)} today.</small><button style="width:100%" onclick="bookLog('${x.id}')">Log 1 serving to ${esc(autoMeal())}</button></div>
+<div class="seg"><button class="alt" onclick="bkEdit('${x.id}')">Edit recipe</button><button class="alt" onclick="goTab('rec')">Open recipes</button></div>`}
+function vBook(){const all=items().filter(i=>i.t==="Recipes");
+if(bk.id){const x=bkRec(bk.id);if(x)return bkDetail(x);bk.id=null}
+const chip=(f,l,extra)=>`<button class="${bk.f===f?"on":""}" aria-pressed="${bk.f===f}" onclick="bkFilter('${f}')">${l}${extra||""}</button>`;
+return `<h2>Recipes</h2>${bk.msg?`<div class="card bkmsg"><b>Logged</b><small style="margin-top:4px">${esc(bk.msg)}</small></div>`:""}
+<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px"><small style="margin:0"><b>${all.length} recipe${all.length===1?"":"s"}</b> &middot; tap a recipe for the full batch breakdown</small><button class="alt" style="flex:none" onclick="goTab('rec')">Open recipes</button></div>
+${sbox("bkq","Search by name or ingredient&hellip;",bk.q,"bookSearch")}
+<div class="bkchips" style="margin-top:12px" role="group" aria-label="Filter recipes">${chip("all","All")}${chip("protein","High protein","<small>35 g+</small>")}${chip("under500","Under 500 kcal")}</div>
+<div id="bklist">${bkListHTML()}</div>`}
+function bookSearch(v){bk.q=v;const e=$("#bklist");if(e)e.innerHTML=bkListHTML()}
+function bkFilter(f){bk.f=f;bk.msg="";render()}
+function bkClear(){bk.q="";bk.f="all";bk.msg="";render();setTimeout(()=>{const q=$("#bkq");if(q)q.focus()},0)}
+function bkOpen(id){bk.id=id;bk.msg="";render();scrollTo(0,0)}
+function bkBack(){bk.id=null;bk.msg="";render();scrollTo(0,0)}
+function bkEdit(id){tab="rec";editRec(id)}
+function bookLog(id){const it=bkIt(id);if(!it)return;const m=bkPer(it),meal=autoMeal();
+cp().log.push({id:uid(),date:today(),meal,name:it.name,label:entLabel(it,1,"serving"),...mac(it,it.sg)});
+bk.msg=`Logged 1 serving of ${it.name} — ${r(m.k)} kcal to ${meal} for ${cp().name}.`;save();render();scrollTo(0,0)}
 const NAVD=[["today","Log",'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],["chart","Charts",'<path d="M18 20V10M12 20V4M6 20v-6"/>'],["book","Recipes",'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7"/>'],["chat","Chat",'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'],["more","Settings",'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>']],NAVDEF=["today","chart","book","chat"];
 const PLSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.2 18.8C4.6 11.4 9.6 5.6 19.4 4.6c.3 9.4-5 14.6-14.2 14.2z"/><path d="M5.2 18.8L13 11"/></svg>';
 function navLoad(){try{const a=JSON.parse(localStorage.getItem("plate_nav")||"null");if(Array.isArray(a)){const v=NAVD.map(x=>x[0]).filter(id=>a.includes(id)).slice(0,4);if(v.length)return v}}catch(e){}return NAVDEF.slice()}
 let NAVSEL=navLoad();
 function buildNav(){const L=NAVD.filter(x=>NAVSEL.includes(x[0])),h=Math.ceil(L.length/2),b=x=>`<button data-t="${x[0]}">${ic(x[2])}${x[1]}</button>`;
 $("#nv").innerHTML=L.slice(0,h).map(b).join("")+`<button class="pl" aria-label="Menu" aria-haspopup="true" onclick="plusMenu()"><span>${PLSVG}</span></button>`+L.slice(h).map(b).join("");
-document.querySelectorAll("nav button[data-t]").forEach(b=>b.onclick=()=>{$("#pm").hidden=true;tab=b.dataset.t;add.open=null;mealPushed=false;render();scrollTo(0,tab==="chat"?document.body.scrollHeight:0)});
+document.querySelectorAll("nav button[data-t]").forEach(b=>b.onclick=()=>{$("#pm").hidden=true;tab=b.dataset.t;if(tab==="book"){bk.id=null;bk.msg=""}add.open=null;mealPushed=false;render();scrollTo(0,tab==="chat"?document.body.scrollHeight:0)});
 document.querySelectorAll("nav button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===tab))}
 function navSave(){try{localStorage.setItem("plate_nav",JSON.stringify(NAVSEL))}catch(e){}buildNav();render()}
 function navTog(id){const i=NAVSEL.indexOf(id);if(i>=0){if(NAVSEL.length<=1)return;NAVSEL.splice(i,1)}else{if(NAVSEL.length>=4)return;NAVSEL.push(id)}NAVSEL=NAVD.map(x=>x[0]).filter(k=>NAVSEL.includes(k));navSave()}
@@ -414,7 +514,7 @@ function edClose(){$("#em").hidden=true;ed=null}
 function edSave(){if(!ed)return;const l=S.log.find(x=>x.id===ed.id);if(!l){edClose();return}const f=edF(),nm=(ed.name||"").trim();if(!nm||f<=0||!ed.date||ed.date>today())return;
 if(ed.n0&&f!==1){const q=r1(+ed.amt),rs=ed.rest.replace(/\((\d+(?:\.\d+)?) g\)/,(a,g)=>`(${r(g*f)} g)`);l.label=(ed.rest==="g"?String(r(+ed.amt)):String(q))+" "+rs;M.concat(N).forEach(x=>{if(l[x]!=null)l[x]=Math.round(l[x]*f*100)/100})}
 l.name=nm;l.meal=ed.meal;l.date=ed.date;edClose();save();render()}
-function goTab(t){tab=t;add.open=null;mealPushed=false;render();scrollTo(0,0)}
+function goTab(t){tab=t;if(t==="book"){bk.id=null;bk.msg=""}add.open=null;mealPushed=false;render();scrollTo(0,0)}
 function plusGo(k){closePlus();if(k==="quick"){openQuick();return}if(NAVD.some(x=>x[0]===k)){goTab(k);if(k==="chat")scrollTo(0,document.body.scrollHeight);return}goTab(k==="food"?"foods":k==="rec"?"rec":"chart");setTimeout(()=>{const e=k==="food"?$("#fn"):k==="wt"?$("#wk"):$("#app .card input");if(e){e.scrollIntoView({block:"center"});try{e.focus({preventScroll:true})}catch(x){}}},0)}
 function nutScreen(L,T,G,K,NT,NM,nrow,pct){const dl=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"}),sh=(g,m)=>T.k?r(g*m/T.k*100):0;
 return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</button><div class="mtl"><div><b>Nutrition overview</b><small style="margin:0">${dl}</small></div></div></div>
@@ -476,10 +576,10 @@ function res(){const e=$("#res");if(!e)return;const q=add.q.trim().toLowerCase()
 if(q){const h=its.filter(i=>i.name.toLowerCase().includes(q)).slice(0,8);e.innerHTML=h.map(i=>`<div class="row" onclick="pickItem('${i.id}')" style="cursor:pointer"><div><b>${esc(i.name)}</b><small>${i.t==="Recipes"?"Recipe, ":""}${r(i.pk)} kcal ${i.pl}</small></div></div>`).join("")+(!h.length&&q.length<3?'<div class="empty">No match yet.</div>':"")+loHTML(q);loGo(q);return}
 const pool=S.log.filter(l=>l.meal===add.meal),seen=[],rc=[];[...(pool.length?pool:S.log)].reverse().forEach(l=>{if(rc.length<6&&!seen.includes(l.name)){seen.push(l.name);const it=its.find(i=>i.name===l.name);if(it)rc.push(it)}});
 e.innerHTML=rc.length?`<small style="margin:8px 0 6px">${pool.length?"Recent in "+String(add.meal).toLowerCase():"Recent"}</small><div style="display:flex;flex-wrap:wrap;gap:6px">${rc.map(i=>`<button class="alt" onclick="pickItem('${i.id}')">${esc(i.name)}</button>`).join("")}</div>`:""}
-function pickItem(v){add.id=v;add.q="";const it=items().find(i=>i.id===v);if(it)setMode(it.units[0].u);else render();if(v)setTimeout(()=>{const a=$("#amt");if(a){a.focus();a.select()}},0)}
+function pickItem(v){add.id=v;add.q="";const it=items().find(i=>i.id===v);if(it)setMode(it.units[0].u,true);else render();if(v)setTimeout(()=>{const a=$("#amt");if(a){a.focus();a.select()}},0)}
 function setAmt(v){add.amt=v;prev()}
 function setUnit(k){const it=items().find(i=>i.id===add.id);if(it&&it.units[k])setMode(it.units[k].u)}
-function setMode(u){const it=items().find(i=>i.id===add.id);add.u=u;add.amt=add.amt2=(u==="g"||u==="ml")?String(it?r((it.bs==="s"?it.sgw:it.sg)||100):100):"1";render()}
+function setMode(u,fresh){const it=items().find(i=>i.id===add.id);if(fresh||!it){add.u=u;add.amt=add.amt2=(u==="g"||u==="ml")?String(it?r((it.bs==="s"?it.sgw:it.sg)||100):100):"1"}else{const ou=add.u,na=convAmt(it.units,ou,u,add.amt),na2=convAmt(it.units,ou,u,add.amt2);add.u=u;add.amt=na;add.amt2=na2}render()}
 function logIt(){const it=items().find(i=>i.id===add.id);if(!it)return;
 const mk=(pr,a)=>{const g=gr(it,a);if(g<=0)return 0;pr.log.push({id:uid(),date,meal:add.meal,name:it.name,label:entLabel(it,a,add.u),...mac(it,g)});return 1};
 const n=mk(cp(),add.amt)+(add.alt?mk(other(),add.amt2):0);if(!n)return;add.id="";add.q="";add.u="";add.amt=add.amt2="1";save();render()}
@@ -525,26 +625,29 @@ function vRec(){const names=[...S.foods.map(f=>f.name),...DB.filter(d=>!S.foods.
 const dl=`<datalist id="fl">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`;
 const rows=draft.ings.map((i,k)=>{const f=S.foods.find(x=>x.id===i.fid),U=f?fUnits(f):[];return `<div><div class="ing"><input list="fl" placeholder="Search ingredient" value="${esc(i.name||"")}" onchange="pickIng(${k},this.value)"><input type="number" inputmode="decimal" placeholder="amount" value="${i.g}" oninput="draft.ings[${k}].g=this.value;sum()"><select aria-label="Unit"${f?"":" disabled"} onchange="setIngU(${k},this.selectedIndex)">${f?U.map(x=>`<option${x.u===i.u?" selected":""}>${esc(x.u)}</option>`).join(""):"<option>-</option>"}</select><button class="x" onclick="rmIng(${k})">✕</button></div><input placeholder="Prep, e.g. diced" value="${esc(i.prep||"")}" oninput="draft.ings[${k}].prep=this.value" style="width:100%;margin:-2px 0 8px"></div>`}).join("");
 const its=items().filter(i=>i.t==="Recipes");
-return `<h2>${draft.id?"Edit recipe":"Recipes"}</h2><div class="card">${dl}<input placeholder="Recipe name" value="${esc(draft.name)}" oninput="draft.name=this.value" style="margin-bottom:10px">${rows}
+return `<h2>${draft.id?"Edit recipe":"Recipes"}</h2><div class="card">${dl}<input placeholder="Recipe name" value="${esc(draft.name)}" oninput="draft.name=this.value" style="margin-bottom:10px"><textarea placeholder="Notes, e.g. steps or where the recipe came from (optional)" rows="2" oninput="draft.notes=this.value" style="margin-bottom:10px">${esc(draft.notes||"")}</textarea>${rows}
 <button class="alt" onclick="draft.ings.push({fid:'',g:'',name:''});render()">Add ingredient</button>
 <div class="g2" style="margin-top:12px"><input id="rc" type="number" inputmode="decimal" placeholder="Cooked weight in g" value="${draft.cooked}" oninput="draft.cooked=this.value;sum()"><input type="number" inputmode="decimal" placeholder="Servings" value="${draft.servings}" oninput="draft.servings=this.value;sum()"></div>
 <div class="prev" id="sum"></div><div class="seg"><button onclick="addRec()">${draft.id?"Update recipe":"Save recipe"}</button>${draft.id?'<button class="alt" onclick="cancelEdit()">Cancel</button>':""}</div></div>
-<div class="card">${its.length?its.map(i=>{const m=mac(i,i.sg);return `<div class="row"><div><b>${esc(i.name)}</b><small>1 serving is ${r(i.sg)} g: ${r(m.k)} kcal, P ${r1(m.p)} C ${r1(m.c)} F ${r1(m.f)}${m.fi!=null?`, fibre ${r1(m.fi)}${i.inc&&i.inc.fi?"+":""}`:""}</small></div><div style="display:flex;gap:4px"><button class="alt" onclick="editRec('${i.id}')">Edit</button><button class="x" onclick="delRec('${i.id}')">Delete</button></div></div>`}).join(""):'<div class="empty">No recipes yet. Add foods first, then combine them here.</div>'}</div>`}
+<div class="card">${its.length?its.map(i=>{const m=mac(i,i.sg);return `<div class="row"><div><b>${esc(i.name)}</b><small>1 serving is ${r(i.sg)} g: ${r(m.k)} kcal, P ${r1(m.p)} C ${r1(m.c)} F ${r1(m.f)}${m.fi!=null?`, fibre ${r1(m.fi)}${i.inc&&i.inc.fi?"+":""}`:""}</small>${i.notes?`<small>${esc(i.notes)}</small>`:""}</div><div style="display:flex;gap:4px"><button class="alt" onclick="editRec('${i.id}')">Edit</button><button class="x" onclick="delRec('${i.id}')">Delete</button></div></div>`}).join(""):'<div class="empty">No recipes yet. Add foods first, then combine them here.</div>'}</div>`}
 function sum(){const e=$("#sum");if(!e)return;const t=rt(draft),w=+draft.cooked||(t.wu?0:t.w),s=+draft.servings||0;
 if(t.miss){e.textContent="An ingredient uses a unit its food no longer has. Pick the unit again.";return}
 if(!w){e.textContent=t.wu?`Add a cooked weight in g, because some ingredients have no weight.`:"";return}
 e.textContent=`Total ${r(t.k)} kcal over ${r(w)} g`+(s?`, so ${r(w/s)} g and ${r(t.k/s)} kcal per serving`:"")+(!+draft.cooked&&t.ml?" (counting ml as g)":"")}
-const blank=()=>({name:"",ings:[{fid:"",g:"",name:""}],cooked:"",servings:""});
-function pickIng(k,v){const n=v.trim().toLowerCase();let f=S.foods.find(x=>x.name.toLowerCase()===n);if(!f){const d=DB.find(x=>x.n.toLowerCase()===n);if(d){f={id:uid(),name:d.n,k:d.k,p:d.p,c:d.c,f:d.f,sg:0};S.foods.push(f);save()}}
-draft.ings[k].name=f?f.name:v;draft.ings[k].fid=f?f.id:"";draft.ings[k].u=f?fUnits(f)[0].u:"";render()}
-function setIngU(k,idx){const f=S.foods.find(x=>x.id===draft.ings[k].fid);if(!f)return;const U=fUnits(f);if(U[idx])draft.ings[k].u=U[idx].u;sum()}
+const blank=()=>({name:"",notes:"",ings:[{fid:"",g:"",name:""}],cooked:"",servings:""});
+function pickIng(k,v){const ing=draft.ings[k],oldF=ing.fid?S.foods.find(x=>x.id===ing.fid):null,oldU=oldF?(ing.u||baseU(oldF)):"",oldG=oldF?gramsOf(oldF,oldU,ing.g):0;
+const n=v.trim().toLowerCase();let f=S.foods.find(x=>x.name.toLowerCase()===n);if(!f){const d=DB.find(x=>x.n.toLowerCase()===n);if(d){f={id:uid(),name:d.n,k:d.k,p:d.p,c:d.c,f:d.f,sg:0};S.foods.push(f);save()}}
+if(f){const U=fUnits(f),same=oldF&&oldU?U.find(y=>y.u.toLowerCase()===oldU.toLowerCase()):null;
+if(same)ing.u=same.u;else{ing.u=U[0].u;if(oldG>0){const gpu=gramsPerUnit(f,ing.u);if(gpu>0)ing.g=rAmt(oldG/gpu)}}}else ing.u="";
+ing.name=f?f.name:v;ing.fid=f?f.id:"";render()}
+function setIngU(k,idx){const ing=draft.ings[k],f=S.foods.find(x=>x.id===ing.fid);if(!f)return;const U=fUnits(f);if(U[idx]){ing.g=convAmt(U,ing.u||baseU(f),U[idx].u,ing.g);ing.u=U[idx].u}sum()}
 function rmIng(k){draft.ings.splice(k,1);if(!draft.ings.length)draft.ings.push({fid:"",g:"",name:""});render()}
-function editRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;draft={id:x.id,name:x.name,ings:x.ings.map(i=>{const f=S.foods.find(a=>a.id===i.fid),U=f?fUnits(f):[],m=f&&i.u?U.find(y=>y.u.toLowerCase()===i.u.toLowerCase()):null;return{fid:i.fid,g:i.g,name:f?f.name:"",u:f?(m?m.u:(i.u?U[0].u:baseU(f))):"",prep:i.prep||""}}),cooked:x.cooked||"",servings:x.servings||""};render();scrollTo(0,0)}
+function editRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;draft={id:x.id,name:x.name,notes:x.notes||"",ings:x.ings.map(i=>{const f=S.foods.find(a=>a.id===i.fid),U=f?fUnits(f):[],m=f&&i.u?U.find(y=>y.u.toLowerCase()===i.u.toLowerCase()):null;return{fid:i.fid,g:i.g,name:f?f.name:"",u:f?(m?m.u:(i.u?U[0].u:baseU(f))):"",prep:i.prep||""}}),cooked:x.cooked||"",servings:x.servings||""};render();scrollTo(0,0)}
 function cancelEdit(){draft=blank();render()}
 function addRec(){const bad=draft.ings.find(i=>(i.name||"").trim()&&!i.fid);if(bad){$("#sum").textContent=`“${bad.name}” isn’t in your foods. Add it in the Foods tab first.`;return}
 const ings=draft.ings.filter(i=>i.fid&&+i.g>0).map(i=>{const f=S.foods.find(a=>a.id===i.fid),u=f&&i.u&&i.u!==baseU(f)?i.u:undefined,prep=(i.prep||"").trim();return{fid:i.fid,g:+i.g,...(u?{u}:{}),...(prep?{prep}:{})}});if(!draft.name.trim()||!ings.length){$("#sum").textContent="Add a name and at least one ingredient with an amount.";return}
 const tt=rt({ings});if(tt.miss){$("#sum").textContent="An ingredient uses a unit its food no longer has. Pick the unit again.";return}if(tt.wu&&!(+draft.cooked>0)){$("#sum").textContent="Add a cooked weight in g, because some ingredients have no weight.";return}
-const x={id:draft.id||uid(),name:draft.name.trim(),ings,cooked:+draft.cooked||0,servings:+draft.servings||1},i=S.recipes.findIndex(a=>a.id===x.id);if(i>=0)S.recipes[i]=x;else S.recipes.push(x);draft=blank();save();render()}
+const x={id:draft.id||uid(),name:draft.name.trim(),notes:(draft.notes||"").trim(),ings,cooked:+draft.cooked||0,servings:+draft.servings||1},i=S.recipes.findIndex(a=>a.id===x.id);if(i>=0)S.recipes[i]=x;else S.recipes.push(x);draft=blank();save();render()}
 function delRec(id){S.recipes=S.recipes.filter(x=>x.id!==id);save();render()}
 function vWeight(){const A=[...S.weights].sort((a,b)=>a.date.localeCompare(b.date));let e=null;const TR=A.map(w=>{e=e===null?w.kg:e+(w.kg-e)*.2;return{...w,t:e}});
 const c=new Date(today()+"T12:00:00");c.setDate(c.getDate()-days+1);const cs=c.toISOString().slice(0,10),t0=c.getTime(),P=TR.filter(w=>w.date>=cs),last=TR[TR.length-1],fd=d=>new Date(d+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
