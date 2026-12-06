@@ -55,6 +55,14 @@ body:not(.ready) nav{display:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 .sw{position:relative}.sw input{padding-right:44px}
 .clr{position:absolute;right:9px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;background:var(--mu);color:var(--card);display:none;align-items:center;justify-content:center;padding:0;font-size:17px;line-height:1;font-weight:700}
+.scan{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;color:#fff}
+.scan[hidden]{display:none}
+.scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scanframe{position:relative;width:min(80vw,320px);height:150px;border:2px solid rgba(255,255,255,.9);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none;flex:none}
+.scanmsg{position:relative;text-align:center;max-width:420px;background:rgba(0,0,0,.6);padding:10px 14px;border-radius:10px;margin:0}
+.scanbtns{position:relative;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.scanbtns button{background:#fff;color:#17211d}
+.scanbtns button.alt{background:rgba(0,0,0,.6);color:#fff;border-color:rgba(255,255,255,.6)}
 #pb{display:flex;justify-content:center;align-items:center;position:relative;margin-bottom:12px}
 #pb select{width:auto;min-width:180px;text-align:center;text-align-last:center;font-weight:700;border-radius:999px;padding:9px 16px}
 #pb small{position:absolute;right:0;margin:0;font-size:12px}
@@ -140,6 +148,7 @@ button.bking[aria-expanded="true"] .bkchev{transform:rotate(90deg)}
 </style></head><body><main><div id="pb"></div><div id="banner"></div><div id="app"></div></main>
 <div id="pm" class="pm" hidden onclick="closePlus()"></div>
 <div id="em" class="em" hidden onclick="edClose()"></div>
+<div id="scan" class="scan" hidden></div>
 <nav id="nv"></nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -266,7 +275,7 @@ if(q.length<2){e.innerHTML='<small>Type a product name or barcode in the box abo
 e.innerHTML="<small>Searching Open Food Facts…</small>";
 try{const r=await fetch("/api/foods?"+(/^\d{8,14}$/.test(q)?"code=":"q=")+encodeURIComponent(q),{headers:{Authorization:"Bearer "+await token()}});const j=await r.json();if(!r.ok)throw new Error(j.error||"Search failed");off=j.items||[];offShow()}
 catch(x){e.innerHTML=`<small style="color:var(--dn)">${esc(x.message)}</small>`}}
-function offShow(){const e=$("#or");if(!e||!off.length&&!e.innerHTML.includes("Searching"))return;if(!off.length){e.innerHTML='<div class="empty">No products found.</div>';return}
+function offShow(){const e=$("#or");if(!e||!off.length&&!e.innerHTML.includes("Searching"))return;if(!off.length){if(/^\d{8,14}$/.test(dq||"")){e.innerHTML=`<div class="empty">No product found for barcode <b>${esc(dq)}</b> in Open Food Facts.</div><div class="seg" style="margin-top:8px"><button class="alt" onclick="openScan('foods')">Scan again</button><button class="alt" onclick="scanManual('${esc(dq)}')">Add it manually</button></div><small>Or add it below from the packet label.</small>`;return}e.innerHTML='<div class="empty">No products found.</div>';return}
 e.innerHTML=off.map((d,i)=>{const have=S.foods.some(f=>f.name.toLowerCase()===d.name.toLowerCase()),p=d.per100;return `<div class="row"><div><b>${esc(d.name)}</b><small>Per 100 g: ${r(p.k)} kcal, P ${r1(p.p)} C ${r1(p.c)} F ${r1(p.f)}${p.fi!=null?`, fibre ${r1(p.fi)}`:""}</small></div>${have?"<small>Added</small>":`<button onclick="addOff(${i})">Add</button>`}</div>`}).join("")+'<small style="margin-top:6px">Data from Open Food Facts. It is community-contributed, so check it against the packet.</small>'}
 function addOff(i){const d=off[i];if(!d)return;const p=d.per100;S.foods.push({id:uid(),name:d.name,k:p.k,p:p.p,c:p.c,f:p.f,fi:p.fi,su:p.su,fr:p.fr??null,sa:p.sa,sl:p.sl,sg:d.sg||0});save();render()}
 function withProf(id,fn){const o=S.cur;S.cur=id;try{return fn()}finally{S.cur=o}}
@@ -427,7 +436,7 @@ return `<div class="addbox"><small style="margin:0 0 8px">Add to ${m.toLowerCase
 <div class="seg">${sel.units.map((x,k)=>`<button class="${add.u===x.u?"":"alt"}" onclick="setUnit(${k})">${x.u==="serving"?"Servings":esc(x.u)}</button>`).join("")}</div>
 ${add.alt?`<small>${esc(cp().name)}</small>`:""}<input id="amt" type="number" inputmode="decimal" value="${add.amt}" oninput="setAmt(this.value)"><div class="prev" id="prev"></div>
 <label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" style="width:auto" ${add.alt?"checked":""} onchange="setAlt(this.checked)">Also log for ${esc(other().name)}</label>${add.alt?`<small>${esc(other().name)}</small><input id="amt2" type="number" inputmode="decimal" value="${add.amt2}" oninput="setAmt2(this.value)"><div class="prev" id="prev2"></div>`:""}<button onclick="logIt()">${add.alt?"Add to both logs":"Add to log"}</button>`
-:`${sbox("q","Search foods and recipes",add.q,"qSearch")}<div id="res"></div>`)+`</div>`}
+:`<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${sbox("q","Search foods and recipes",add.q,"qSearch")}</div><button class="alt" style="flex:none" onclick="openScan('today')">Scan barcode</button></div><div id="res"></div>`)+`</div>`}
 const ic=p=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const ICON={Breakfast:ic('<path d="M5 11h11v3.5a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14.5V11z"/><path d="M16 12h1.5a2 2 0 0 1 0 4H15.5"/><path d="M8 4v3M11.5 4v3"/>'),
 Lunch:ic('<path d="M3 11h18c0 4.4-3.6 8-9 8s-9-3.6-9-8z"/><path d="M8 7.5c0-1 .8-1.2.8-2.2M12 7.5c0-1 .8-1.2.8-2.2M16 7.5c0-1 .8-1.2.8-2.2"/>'),
@@ -610,11 +619,57 @@ function prev(){const it=items().find(i=>i.id===add.id);[["#prev",add.amt],["#pr
 function setProf(id){S.cur=id;add.id="";add.q="";try{localStorage.setItem("plate_cur",id)}catch(e){}render()}
 function renameProf(id,v){const p=S.profiles.find(x=>x.id===id);if(p&&v.trim()){p.name=v.trim();save();render()}}
 let lo={q:"",st:"",items:[],msg:""},loT=0;
-function loHTML(q){if(lo.q!==q||!lo.st)return"";if(lo.st==="load")return'<small style="margin:10px 0 6px">Searching Open Food Facts…</small>';if(lo.st==="err")return`<small style="margin:10px 0 6px;color:var(--dn)">${esc(lo.msg)}</small>`;if(!lo.items.length)return'<small style="margin:10px 0 6px">Nothing found online either.</small>';
+function loHTML(q){if(lo.q!==q||!lo.st)return"";if(lo.st==="load")return'<small style="margin:10px 0 6px">Searching Open Food Facts…</small>';if(lo.st==="err")return`<small style="margin:10px 0 6px;color:var(--dn)">${esc(lo.msg)}</small>`;if(!lo.items.length){if(/^\d{8,14}$/.test(q))return`<small style="margin:10px 0 6px">No product found for barcode <b>${esc(q)}</b> in Open Food Facts.</small><div class="seg" style="margin-top:6px"><button class="alt" onclick="openScan('today')">Scan again</button><button class="alt" onclick="scanManual('${q}')">Add it manually</button></div>`;return'<small style="margin:10px 0 6px">Nothing found online either.</small>'}
 return'<small style="margin:10px 0 6px">Open Food Facts. Tap to save it and log it.</small>'+lo.items.map((d,i)=>{const p=d.per100;return`<div class="row" onclick="logOff(${i})" style="cursor:pointer"><div><b>${esc(d.name)}</b><small>Per 100 g: ${r(p.k)} kcal, P ${r1(p.p)} C ${r1(p.c)} F ${r1(p.f)}</small></div></div>`}).join("")+'<small style="margin-top:6px">Community data, so check it against the packet.</small>'}
 function loGo(q){const bc=/^\d{8,14}$/.test(q);if(q.length<(bc?8:3)||lo.q===q)return;lo={q,st:"load",items:[],msg:""};clearTimeout(loT);
 loT=setTimeout(async()=>{try{const x=await fetch("/api/foods?"+(bc?"code=":"q=")+encodeURIComponent(q),{headers:{Authorization:"Bearer "+await token()}}),j=await x.json();if(!x.ok)throw new Error(j.error||"Online search failed");if(lo.q!==q)return;lo={q,st:"ok",items:j.items||[],msg:""}}catch(e){if(lo.q!==q)return;lo={q,st:"err",items:[],msg:e.message}}res()},bc?0:600)}
 function logOff(i){const d=lo.items[i];if(!d)return;const p=d.per100;let f=S.foods.find(x=>x.name.toLowerCase()===d.name.toLowerCase());if(!f){f={id:uid(),name:d.name,k:p.k,p:p.p,c:p.c,f:p.f,fi:p.fi,su:p.su,fr:p.fr??null,sa:p.sa,sl:p.sl,sg:d.sg||0};S.foods.push(f);save()}lo={q:"",st:"",items:[],msg:""};pickItem(f.id)}
+// Barcode scanning. Native BarcodeDetector when the browser has it; otherwise
+// ZXing (@zxing/browser from jsDelivr, the CDN already used for supabase-js),
+// loaded only when a scan starts, never on page load. The overlay lives
+// outside #app so render() never destroys it mid-scan.
+const SCAN_FMT=["ean_13","ean_8","upc_a","upc_e","code_128"];
+let scan={ctx:"today",stream:null,det:null,raf:0,reader:null,controls:null,done:false,last:"",lastT:0,zx:null};
+let zxP=null;
+function scanLoadZxing(){if(!zxP)zxP=import("https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm").catch(e=>{zxP=null;throw e});return zxP}
+function scanStop(){if(scan.raf)cancelAnimationFrame(scan.raf);scan.raf=0;try{if(scan.controls&&scan.controls.stop)scan.controls.stop()}catch(e){}scan.controls=null;try{if(scan.reader&&scan.reader.reset)scan.reader.reset()}catch(e){}scan.reader=null;if(scan.stream){scan.stream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});scan.stream=null}const v=$("#scv");if(v){try{v.pause()}catch(e){}v.srcObject=null}}
+function closeScan(){scanStop();const e=$("#scan");if(e){e.hidden=true;e.innerHTML=""}}
+function scanType(){const c=scan.ctx;closeScan();setTimeout(()=>{const e=c==="foods"?($("#osq")||document.querySelector("#app .sw input")):$("#q");if(e){e.focus();if(e.select)e.select()}},0)}
+function scanErr(t){scanStop();const e=$("#scan");if(!e)return;e.innerHTML=`<p class="scanmsg">${esc(t)}</p><div class="scanbtns"><button onclick="scanType()">Type the barcode instead</button><button class="alt" onclick="closeScan()">Close</button></div>`}
+async function openScan(ctx){scanStop();scan.ctx=ctx;scan.done=false;scan.last="";scan.lastT=0;
+const e=$("#scan");if(!e)return;
+e.hidden=false;
+e.innerHTML=`<video id="scv" playsinline muted autoplay></video><div class="scanframe"></div><p class="scanmsg" id="scmsg">Point the camera at a barcode</p><div class="scanbtns"><button onclick="closeScan()">Cancel</button><button class="alt" onclick="scanType()">Type the barcode instead</button></div>`;
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){scanErr("This device or browser can\u2019t open a camera. Type the barcode instead \u2014 a barcode typed in the search box works the same way.");return}
+let stream;
+try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false})}
+catch(x){scanErr(x&&x.name==="NotAllowedError"?"Camera permission was denied. Allow camera access for this site in your browser or phone settings, or type the barcode instead.":"Couldn\u2019t open the camera ("+(x&&x.name?x.name:"error")+"). Type the barcode instead.");return}
+scan.stream=stream;
+const v=$("#scv");if(!v){scanStop();return}v.srcObject=stream;
+try{await Promise.race([v.play(),new Promise(r=>setTimeout(r,800))])}catch(x){}
+if("BarcodeDetector"in window){try{scan.det=new BarcodeDetector({formats:SCAN_FMT})}catch(x){scan.det=null}}
+if(scan.det){scanLoop();return}
+const m=$("#scmsg");if(m)m.textContent="Loading the barcode reader\u2026";
+try{scan.zx=await scanLoadZxing();scanStartZxing()}catch(x){scanErr("The barcode reader couldn\u2019t load. Check you\u2019re online, then try again \u2014 or type the barcode instead.")}
+}
+async function scanLoop(){if(!scan.det||scan.done||$("#scan").hidden)return;
+const v=$("#scv");
+try{if(v&&v.readyState>=2){const rs=await scan.det.detect(v);if(rs&&rs.length){scanGot(String(rs[0].rawValue||""));if(scan.done||$("#scan").hidden)return}}}catch(e){}
+scan.raf=requestAnimationFrame(scanLoop)}
+async function scanStartZxing(){const v=$("#scv");if(!v||$("#scan").hidden||!scan.stream||!scan.zx)return;
+try{scan.reader=new scan.zx.BrowserMultiFormatReader();
+scan.controls=await scan.reader.decodeFromStream(scan.stream,v,(res,err)=>{if(res)scanGot(res.getText())})}
+catch(x){if(!$("#scan").hidden)scanErr("The barcode reader couldn\u2019t start ("+(x&&x.name?x.name:"error")+"). Type the barcode instead.")}
+}
+function scanGot(code){code=String(code||"").trim();if(!/^\d{8,14}$/.test(code))return;
+const now=Date.now();if(code===scan.last&&now-scan.lastT<3000)return;scan.last=code;scan.lastT=now;
+if(scan.done)return;scan.done=true;
+const ctx=scan.ctx;closeScan();
+if(ctx==="foods"){dq=code;render();onlineSearch()}
+else{add.q=code;render();loGo(code)}
+}
+function scanManual(c){c=String(c||"").replace(/\D/g,"");closeScan();if(/^\d{8,14}$/.test(c))dq=c;if(tab!=="foods")goTab("foods");else render();setTimeout(()=>{const f=$("#fn");if(f){f.focus();f.scrollIntoView({block:"center"})}},0)}
+
 function qSearch(v){add.q=v;res()}
 function res(){const e=$("#res");if(!e)return;const q=add.q.trim().toLowerCase(),its=items();
 if(q){const h=its.filter(i=>i.name.toLowerCase().includes(q)).slice(0,8);e.innerHTML=h.map(i=>`<div class="row" onclick="pickItem('${i.id}')" style="cursor:pointer"><div><b>${esc(i.name)}</b><small>${i.t==="Recipes"?"Recipe, ":""}${r(i.pk)} kcal ${i.pl}</small></div></div>`).join("")+(!h.length&&q.length<3?'<div class="empty">No match yet.</div>':"")+loHTML(q);loGo(q);return}
@@ -644,7 +699,7 @@ const gs=[...MEALS,"Other"].map(m=>[m,L.filter(l=>(MEALS.includes(l.meal)?l.meal
 return gs.map(([m,e])=>`<p style="margin:12px 0 0"><b>${m}</b> <small style="display:inline">${r(e.reduce((a,l)=>a+l.k,0))} kcal, ${r(e.reduce((a,l)=>a+l.p,0))} g protein</small></p>`+e.map(l=>`<div class="row"><div><b>${esc(l.name)}</b><small>${esc(l.label)}, ${r(l.k)} kcal, P ${r1(l.p)} C ${r1(l.c)} F ${r1(l.f)}</small></div><button class="x" onclick="delLog('${l.id}')">Delete</button></div>`).join("")).join("")}
 function delLog(id){S.log=S.log.filter(l=>l.id!==id);save();render()}
 function vFoods(){const bs=bsOf(fd),pl=bs==="s"?"per serving":bs==="ml"?"per 100 ml":"per 100 g",n=(i,p,k)=>`<input id="${i}" type="number" inputmode="decimal" placeholder="${p}" value="${fd[k]??""}">`;
-return `<h2>Foods</h2><div class="card"><h3>UK starter ingredients</h3>${sbox("","Search a food, or type a barcode",dq,"dsearch","if(event.key==='Enter')onlineSearch()")}<small style="margin:6px 0">Approximate values per 100 g. Check them against your packet label.</small><div id="dr"></div><div class="seg" style="margin-top:8px"><button class="alt" onclick="onlineSearch()">Search UK products online</button></div><div id="or"></div></div><div class="card"><div class="g2"><input id="fn" class="w" placeholder="Name, e.g. Semi-skimmed milk" value="${esc(fd.name||"")}"><div class="w"><small>The nutrition values below are per</small><select id="fbs" onchange="setFBasis(this.value)"><option value="g"${bs==="g"?" selected":""}>100 g</option><option value="ml"${bs==="ml"?" selected":""}>100 ml</option><option value="s"${bs==="s"?" selected":""}>1 serving (for example 5 chicken wings)</option></select></div>
+return `<h2>Foods</h2><div class="card"><h3>UK starter ingredients</h3>${sbox("osq","Search a food, or type a barcode",dq,"dsearch","if(event.key==='Enter')onlineSearch()")}<small style="margin:6px 0">Approximate values per 100 g. Check them against your packet label.</small><div id="dr"></div><div class="seg" style="margin-top:8px"><button class="alt" onclick="onlineSearch()">Search UK products online</button><button class="alt" onclick="openScan('foods')">Scan barcode</button></div><div id="or"></div></div><div class="card"><div class="g2"><input id="fn" class="w" placeholder="Name, e.g. Semi-skimmed milk" value="${esc(fd.name||"")}"><div class="w"><small>The nutrition values below are per</small><select id="fbs" onchange="setFBasis(this.value)"><option value="g"${bs==="g"?" selected":""}>100 g</option><option value="ml"${bs==="ml"?" selected":""}>100 ml</option><option value="s"${bs==="s"?" selected":""}>1 serving (for example 5 chicken wings)</option></select></div>
 <div class="w"><small>${bs==="s"?"One serving is (number and measure, e.g. 5 wings or 1 tbsp)":"A serving, if you want measures like tbsp or slice (optional)"}</small><div class="g2" style="margin:0"><input id="fsq" type="number" inputmode="decimal" placeholder="Number, e.g. 5" value="${fd.bq||""}"><input id="fsu" list="fmu" placeholder="Measure, e.g. wings" value="${esc(fd.bu||"")}"></div><datalist id="fmu">${["tbsp","tsp","cup","ml","g","slice","piece","wing","can","scoop","pinch"].map(x=>`<option value="${x}">`).join("")}</datalist></div>
 <input id="fs" type="number" inputmode="decimal" class="w" placeholder="${bs==="s"?"Weight of one serving in g (optional)":"Weight of one serving in "+bs+" (needed for a measure)"}" value="${fd.sg||""}">
 ${n("fk","kcal "+pl,"k")}${n("fp","Protein "+pl,"p")}${n("fc","Carbs "+pl,"c")}${n("ff","Fat "+pl,"f")}${n("fb","Fibre "+pl+" (optional)","fi")}${n("fg","Sugars "+pl+" (optional)","su")}${n("fq","Free sugars "+pl+" (optional)","fr")}${n("fa","Saturates "+pl+" (optional)","sa")}${n("fz","Salt "+pl+" (optional)","sl")}<div class="w"><small>Quick set for free sugars</small><select id="fy"><option value="">Leave as entered</option><option value="none">None: natural sugars (whole fruit, veg, plain milk)</option><option value="all">All of the sugars count (sweets, juice, sauces)</option></select></div></div><div class="prev" id="fmsg"></div><div class="seg"><button onclick="addFood()">${fd.id?"Update food":"Save food"}</button>${fd.id?'<button class="alt" onclick="cancelFood()">Cancel</button>':""}</div></div>
