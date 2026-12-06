@@ -125,6 +125,18 @@ body:not(.ready) nav{display:none}
 .bking .amt{flex:none;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;min-width:86px}
 .bkmsg{border-color:var(--ac)}
 .bkmsg b{color:var(--ac)}
+button.bking{width:100%;background:transparent;color:inherit;font:inherit;text-align:left;border-radius:0}
+button.bking:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.bkchev{flex:none;color:var(--mu);font-size:18px;line-height:1}
+button.bking[aria-expanded="true"] .bkchev{transform:rotate(90deg)}
+.bkingp{padding:10px 0 12px;border-top:1px dashed var(--bd);font-size:14px}
+.bkingp .bkline{margin-bottom:8px}
+.bkgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
+.bkgrid small{display:block}
+.bkgrid b{font-size:15px;white-space:nowrap}
+.bkgrid.sub{grid-template-columns:repeat(3,1fr)}
+.bkref{color:var(--mu)}
+.ingnut{display:block;color:var(--mu);margin:-2px 0 8px;font-size:13px}
 </style></head><body><main><div id="pb"></div><div id="banner"></div><div id="app"></div></main>
 <div id="pm" class="pm" hidden onclick="closePlus()"></div>
 <div id="em" class="em" hidden onclick="edClose()"></div>
@@ -321,7 +333,7 @@ if(P){const key=l=>[l.date,l.name,l.label,Math.round(l.k)].join("|"),have=new Se
 if(P.target)S.target=+P.target;if(P.mt)cp().mt=P.mt;if(P.nt)cp().nt=P.nt;if(P.gl)cp().gl=P.gl}
 save();render();$("#bm").textContent=`Imported ${n} entries and ${w} weigh-ins. Foods and recipes were merged by name.`}
 let tab="today",date=today(),add={id:"",u:"",amt:"1",q:"",meal:autoMeal(),alt:false,amt2:"1"},draft={name:"",notes:"",ings:[{fid:"",g:""}],cooked:"",servings:""};
-let bk={q:"",f:"all",id:null,msg:""};
+let bk={q:"",f:"all",id:null,msg:"",ing:null,logAmt:"1",logUnit:"serving"};
 const M=["k","p","c","f"],N=["fi","su","fr","sa","sl"];let dq="",fd={};
 const DB=`Whole milk|64|3.4|4.5|3.9
 Semi-skimmed milk|46|3.5|4.7|1.7
@@ -455,10 +467,35 @@ if(!all)return `<div class="card"><div class="empty">No recipes yet. Add foods f
 if(!list.length)return `<div class="card"><div class="empty"><b>No recipes match</b>Try a different search, or clear the filters to see the whole book.</div><div class="seg" style="margin-top:10px"><button onclick="bkClear()">Clear search &amp; filters</button></div></div>`;
 return list.map(bkCard).join("")}
 function bkIngAmt(i){const u=(i.u||"").trim();return u?`${rAmt(+i.g||0)} ${esc(u)}`:`${rAmt(+i.g||0)} g`}
+// Nutrition for one recipe-ingredient line, using the same conversion as rt():
+// amount x grams-per-unit from fUnits(), then the food's per-100 values.
+// Null nutrient values stay unknown (never silently 0), except free sugars
+// when total sugars is 0, which rt() also treats as 0.
+function bkIngNut(i){const f=S.foods.find(a=>a.id===i.fid);
+if(!f)return{ok:false,msg:"Nutrition isn’t available for this ingredient."};
+const q=+i.g||0;if(!(q>0))return{ok:false,msg:"No amount entered for this ingredient."};
+const U=fUnits(f),u=i.u?U.find(y=>y.u.toLowerCase()===String(i.u).toLowerCase()):null;
+if(i.u&&!u)return{ok:false,msg:`Can’t convert “${i.u}” for ${f.name}, so no nutrition is shown.`};
+const b=q*(u?u.f:1),bs=bsOf(f),ref=bs==="s"?1:100,line={},per={};
+M.forEach(m=>{per[m]=f[m];line[m]=f[m]*b/ref});
+N.forEach(n=>{const v=n==="fr"&&f.fr==null&&f.su===0?0:f[n];per[n]=v;line[n]=v==null?null:v*b/ref});
+let wt=null;if(bs==="g"||bs==="ml")wt=b;else if(+f.sg>0)wt=b*+f.sg;
+return{ok:true,f,bs,amt:bkIngAmt(i),wt,wu:bs==="s"?"g":bs,line,per}}
+function bkNutCell(l,v,kcal){return `<div><small>${l}</small><b>${v==null?'<span style="color:var(--mu);font-weight:500">unknown</span>':kcal?r(v)+" kcal":r1(v)+" g"}</b></div>`}
+function bkNutList(per,bs){const lab=bs==="s"?"Per serving":`Per 100 ${bs}`;const g=v=>v==null?"unknown":r1(v)+" g";
+return `${lab}, for reference: ${per.k==null?"energy unknown":r(per.k)+" kcal"} · protein ${g(per.p)} · carbs ${g(per.c)} · fat ${g(per.f)} · fibre ${g(per.fi)} · total sugars ${g(per.su)} · free sugars ${g(per.fr)} · saturates ${g(per.sa)} · salt ${g(per.sl)}`}
+function bkIngPanel(i){const d=bkIngNut(i);
+if(!d.ok)return `<div class="bkingp"><small>${esc(d.msg)}</small></div>`;
+const wtTxt=d.wt!=null?r(d.wt)+" "+d.wu:"weight unknown";
+return `<div class="bkingp" id="bkingp"><div class="bkline"><b>${d.amt}</b><span>${wtTxt===d.amt?"":" · "+wtTxt}</span></div>
+<div class="bkgrid">${bkNutCell("Energy",d.line.k,1)}${bkNutCell("Protein",d.line.p)}${bkNutCell("Carbs",d.line.c)}${bkNutCell("Fat",d.line.f)}</div>
+<div class="bkgrid sub">${bkNutCell("Fibre",d.line.fi)}${bkNutCell("Total sugars",d.line.su)}${bkNutCell("Free sugars",d.line.fr)}${bkNutCell("Saturates",d.line.sa)}${bkNutCell("Salt",d.line.sl)}</div>
+<small class="bkref">${esc(bkNutList(d.per,d.bs))}</small></div>`}
+function bkIngToggle(n){bk.ing=bk.ing===n?null:n;render()}
 function bkDetail(x){const it=bkIt(x.id);if(!it)return `<div class="card"><div class="empty">That recipe is no longer in the book.</div><button onclick="bkBack()">Back to the book</button></div>`;
 const t=rt(x),w=+x.cooked||(t.wu?0:t.w),sv=+x.servings||1,m=bkPer(it),sp=bkSplit(m.p,m.c,m.f);
-const ings=x.ings.map(i=>{const f=S.foods.find(a=>a.id===i.fid);
-return `<div class="bking"><span class="nm">${esc(f?f.name:"Unknown ingredient")}${i.prep?`<small>${esc(i.prep)}</small>`:""}</span><span class="amt">${bkIngAmt(i)}</span></div>`}).join("");
+const ings=x.ings.map((i,n)=>{const f=S.foods.find(a=>a.id===i.fid),open=bk.ing===n;
+return `<button type="button" class="bking" aria-expanded="${open}"${open?' aria-controls="bkingp"':""} onclick="bkIngToggle(${n})"><span class="nm">${esc(f?f.name:"Unknown ingredient")}${i.prep?`<small>${esc(i.prep)}</small>`:""}</span><span class="amt">${bkIngAmt(i)}</span><span class="bkchev" aria-hidden="true">›</span></button>${open?bkIngPanel(i):""}`}).join("");
 return `<div class="mtop"><button class="alt" onclick="bkBack()">&lsaquo; All recipes</button></div>
 ${bk.msg?`<div class="card bkmsg"><b>Logged</b><small style="margin-top:4px">${esc(bk.msg)}</small></div>`:""}
 <div class="card"><div class="bktop"><div class="bkav" style="width:56px;height:56px;border-radius:14px;font-size:27px" aria-hidden="true">${esc(x.name.charAt(0))}</div><div class="bktitle"><h2 style="margin:0;font-size:25px;line-height:1.15">${esc(x.name)}</h2><small>${sv} serving${sv===1?"":"s"} &middot; ${r(it.sg)} g each &middot; ${r(w)} g cooked in total</small></div></div>
@@ -470,12 +507,12 @@ ${bk.msg?`<div class="card bkmsg"><b>Logged</b><small style="margin-top:4px">${e
 <div class="row"><div><b>${r(t.k)} kcal</b><small>whole batch</small></div><b>P ${r1(t.p)} g &middot; C ${r1(t.c)} g &middot; F ${r1(t.f)} g</b></div>
 <div class="row"><div><b>${r(w)} g</b><small>total cooked weight</small></div><b>${sv} serving${sv===1?"":"s"}</b></div>
 <div class="row"><div><b>${r(it.sg)} g</b><small>per serving</small></div><b>${r(m.k)} kcal</b></div></div>
-<div class="card"><h3>Ingredients &mdash; whole batch</h3>${ings||'<div class="empty">No ingredients.</div>'}</div>
+<div class="card"><h3>Ingredients &mdash; whole batch</h3><small style="margin-bottom:6px">Tap an ingredient for its nutrition</small>${ings||'<div class="empty">No ingredients.</div>'}</div>
 ${x.notes?`<div class="card"><h3>Notes</h3><div style="white-space:pre-line">${esc(x.notes)}</div></div>`:""}
-<div class="card"><h3>Log a serving</h3><small style="margin-bottom:10px">Logs 1 serving (${r(it.sg)} g, ${r(m.k)} kcal) to ${esc(autoMeal())} for ${esc(cp().name)} today.</small><button style="width:100%" onclick="bookLog('${x.id}')">Log 1 serving to ${esc(autoMeal())}</button></div>
+<div class="card"><h3>Log this recipe</h3><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input id="bkamt" type="number" inputmode="decimal" step="any" min="0" value="${bk.logAmt}" oninput="bkLogAmt(this.value)" style="max-width:110px;flex:none" aria-label="Amount to log"><span class="tg" id="bklogtg"><button type="button" data-u="serving" class="${bk.logUnit==="serving"?"on":""}" onclick="bkLogUnit('serving')">Servings</button>${it.sg>0?`<button type="button" data-u="g" class="${bk.logUnit==="g"?"on":""}" onclick="bkLogUnit('g')">Grams</button>`:""}</span></div><div class="prev" id="bklogprev">${bkLogPrevTxt(it)}</div><small style="margin-bottom:10px">Logs to ${esc(autoMeal())} for ${esc(cp().name)} today.</small><button style="width:100%" onclick="bookLogAmt('${x.id}')">Log to ${esc(autoMeal())}</button></div>
 <div class="seg"><button class="alt" onclick="bkEdit('${x.id}')">Edit recipe</button><button class="alt" onclick="goTab('rec')">Open recipes</button></div>`}
 function vBook(){const all=items().filter(i=>i.t==="Recipes");
-if(bk.id){const x=bkRec(bk.id);if(x)return bkDetail(x);bk.id=null}
+if(bk.id){const x=bkRec(bk.id);if(x)return bkDetail(x);bk.id=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}
 const chip=(f,l,extra)=>`<button class="${bk.f===f?"on":""}" aria-pressed="${bk.f===f}" onclick="bkFilter('${f}')">${l}${extra||""}</button>`;
 return `<h2>Recipes</h2>${bk.msg?`<div class="card bkmsg"><b>Logged</b><small style="margin-top:4px">${esc(bk.msg)}</small></div>`:""}
 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px"><small style="margin:0"><b>${all.length} recipe${all.length===1?"":"s"}</b> &middot; tap a recipe for the full batch breakdown</small><button class="alt" style="flex:none" onclick="goTab('rec')">Open recipes</button></div>
@@ -485,19 +522,26 @@ ${sbox("bkq","Search by name or ingredient&hellip;",bk.q,"bookSearch")}
 function bookSearch(v){bk.q=v;const e=$("#bklist");if(e)e.innerHTML=bkListHTML()}
 function bkFilter(f){bk.f=f;bk.msg="";render()}
 function bkClear(){bk.q="";bk.f="all";bk.msg="";render();setTimeout(()=>{const q=$("#bkq");if(q)q.focus()},0)}
-function bkOpen(id){bk.id=id;bk.msg="";render();scrollTo(0,0)}
-function bkBack(){bk.id=null;bk.msg="";render();scrollTo(0,0)}
-function bkEdit(id){tab="rec";editRec(id)}
+function bkOpen(id){bk.id=id;bk.msg="";bk.ing=null;bk.logAmt="1";bk.logUnit="serving";render();scrollTo(0,0)}
+function bkBack(){bk.id=null;bk.msg="";bk.ing=null;bk.logAmt="1";bk.logUnit="serving";render();scrollTo(0,0)}
+function bkEdit(id){bk.ing=null;bk.logAmt="1";bk.logUnit="serving";tab="rec";editRec(id)}
 function bookLog(id){const it=bkIt(id);if(!it)return;const m=bkPer(it),meal=autoMeal();
 cp().log.push({id:uid(),date:today(),meal,name:it.name,label:entLabel(it,1,"serving"),...mac(it,it.sg)});
 bk.msg=`Logged 1 serving of ${it.name} — ${r(m.k)} kcal to ${meal} for ${cp().name}.`;save();render();scrollTo(0,0)}
+function bkLogIt(){return bk.id?bkIt(bk.id):null}
+function bkLogGrams(it){const a=+bk.logAmt||0;return bk.logUnit==="g"?a:a*(it.sg||0)}
+function bkLogPrevTxt(it){const a=+bk.logAmt||0;if(!(a>0))return"Enter an amount above 0";const g=bkLogGrams(it);if(!(g>0))return"Enter an amount above 0";const m=mac(it,g);return `${entLabel(it,a,bk.logUnit)}: ${r(m.k)} kcal, P ${r1(m.p)} C ${r1(m.c)} F ${r1(m.f)}`+(m.fi!=null?`, fibre ${r1(m.fi)} g`:"")}
+function bkLogPrev(){const it=bkLogIt(),e=$("#bklogprev");if(it&&e)e.textContent=bkLogPrevTxt(it);const tg=$("#bklogtg");if(tg)tg.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.u===bk.logUnit))}
+function bkLogAmt(v){bk.logAmt=v;bkLogPrev()}
+function bkLogUnit(u){const it=bkLogIt();if(u==="g"&&it&&!(it.sg>0))return;bk.logUnit=u;bkLogPrev()}
+function bookLogAmt(id){const it=bkIt(id);if(!it)return;const a=+bk.logAmt||0,g=bkLogGrams(it);if(!(a>0)||!(g>0)){bkLogPrev();return}const m=mac(it,g),meal=autoMeal();cp().log.push({id:uid(),date:today(),meal,name:it.name,label:entLabel(it,a,bk.logUnit),...m});bk.msg=`Logged ${entLabel(it,a,bk.logUnit)} of ${it.name} — ${r(m.k)} kcal to ${meal} for ${cp().name}.`;save();render();scrollTo(0,0)}
 const NAVD=[["today","Log",'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],["chart","Charts",'<path d="M18 20V10M12 20V4M6 20v-6"/>'],["book","Recipes",'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7"/>'],["chat","Chat",'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'],["more","Settings",'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>']],NAVDEF=["today","chart","book","chat"];
 const PLSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.2 18.8C4.6 11.4 9.6 5.6 19.4 4.6c.3 9.4-5 14.6-14.2 14.2z"/><path d="M5.2 18.8L13 11"/></svg>';
 function navLoad(){try{const a=JSON.parse(localStorage.getItem("plate_nav")||"null");if(Array.isArray(a)){const v=NAVD.map(x=>x[0]).filter(id=>a.includes(id)).slice(0,4);if(v.length)return v}}catch(e){}return NAVDEF.slice()}
 let NAVSEL=navLoad();
 function buildNav(){const L=NAVD.filter(x=>NAVSEL.includes(x[0])),h=Math.ceil(L.length/2),b=x=>`<button data-t="${x[0]}">${ic(x[2])}${x[1]}</button>`;
 $("#nv").innerHTML=L.slice(0,h).map(b).join("")+`<button class="pl" aria-label="Menu" aria-haspopup="true" onclick="plusMenu()"><span>${PLSVG}</span></button>`+L.slice(h).map(b).join("");
-document.querySelectorAll("nav button[data-t]").forEach(b=>b.onclick=()=>{$("#pm").hidden=true;tab=b.dataset.t;if(tab==="book"){bk.id=null;bk.msg=""}add.open=null;mealPushed=false;render();scrollTo(0,tab==="chat"?document.body.scrollHeight:0)});
+document.querySelectorAll("nav button[data-t]").forEach(b=>b.onclick=()=>{$("#pm").hidden=true;tab=b.dataset.t;if(tab==="book"){bk.id=null;bk.msg="";bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}add.open=null;mealPushed=false;render();scrollTo(0,tab==="chat"?document.body.scrollHeight:0)});
 document.querySelectorAll("nav button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===tab))}
 function navSave(){try{localStorage.setItem("plate_nav",JSON.stringify(NAVSEL))}catch(e){}buildNav();render()}
 function navTog(id){const i=NAVSEL.indexOf(id);if(i>=0){if(NAVSEL.length<=1)return;NAVSEL.splice(i,1)}else{if(NAVSEL.length>=4)return;NAVSEL.push(id)}NAVSEL=NAVD.map(x=>x[0]).filter(k=>NAVSEL.includes(k));navSave()}
@@ -514,7 +558,7 @@ function edClose(){$("#em").hidden=true;ed=null}
 function edSave(){if(!ed)return;const l=S.log.find(x=>x.id===ed.id);if(!l){edClose();return}const f=edF(),nm=(ed.name||"").trim();if(!nm||f<=0||!ed.date||ed.date>today())return;
 if(ed.n0&&f!==1){const q=r1(+ed.amt),rs=ed.rest.replace(/\((\d+(?:\.\d+)?) g\)/,(a,g)=>`(${r(g*f)} g)`);l.label=(ed.rest==="g"?String(r(+ed.amt)):String(q))+" "+rs;M.concat(N).forEach(x=>{if(l[x]!=null)l[x]=Math.round(l[x]*f*100)/100})}
 l.name=nm;l.meal=ed.meal;l.date=ed.date;edClose();save();render()}
-function goTab(t){tab=t;if(t==="book"){bk.id=null;bk.msg=""}add.open=null;mealPushed=false;render();scrollTo(0,0)}
+function goTab(t){tab=t;if(t==="book"){bk.id=null;bk.msg="";bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}add.open=null;mealPushed=false;render();scrollTo(0,0)}
 function plusGo(k){closePlus();if(k==="quick"){openQuick();return}if(NAVD.some(x=>x[0]===k)){goTab(k);if(k==="chat")scrollTo(0,document.body.scrollHeight);return}goTab(k==="food"?"foods":k==="rec"?"rec":"chart");setTimeout(()=>{const e=k==="food"?$("#fn"):k==="wt"?$("#wk"):$("#app .card input");if(e){e.scrollIntoView({block:"center"});try{e.focus({preventScroll:true})}catch(x){}}},0)}
 function nutScreen(L,T,G,K,NT,NM,nrow,pct){const dl=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"}),sh=(g,m)=>T.k?r(g*m/T.k*100):0;
 return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</button><div class="mtl"><div><b>Nutrition overview</b><small style="margin:0">${dl}</small></div></div></div>
@@ -623,7 +667,7 @@ e.innerHTML=h.length?h.map(([d,i])=>{const have=S.foods.some(f=>f.name===d.n);re
 function addDb(i){const d=DB[i];S.foods.push({id:uid(),name:d.n,k:d.k,p:d.p,c:d.c,f:d.f,sg:0});save();render()}
 function vRec(){const names=[...S.foods.map(f=>f.name),...DB.filter(d=>!S.foods.some(f=>f.name===d.n)).map(d=>d.n)];
 const dl=`<datalist id="fl">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`;
-const rows=draft.ings.map((i,k)=>{const f=S.foods.find(x=>x.id===i.fid),U=f?fUnits(f):[];return `<div><div class="ing"><input list="fl" placeholder="Search ingredient" value="${esc(i.name||"")}" onchange="pickIng(${k},this.value)"><input type="number" inputmode="decimal" placeholder="amount" value="${i.g}" oninput="draft.ings[${k}].g=this.value;sum()"><select aria-label="Unit"${f?"":" disabled"} onchange="setIngU(${k},this.selectedIndex)">${f?U.map(x=>`<option${x.u===i.u?" selected":""}>${esc(x.u)}</option>`).join(""):"<option>-</option>"}</select><button class="x" onclick="rmIng(${k})">✕</button></div><input placeholder="Prep, e.g. diced" value="${esc(i.prep||"")}" oninput="draft.ings[${k}].prep=this.value" style="width:100%;margin:-2px 0 8px"></div>`}).join("");
+const rows=draft.ings.map((i,k)=>{const f=S.foods.find(x=>x.id===i.fid),U=f?fUnits(f):[];return `<div><div class="ing"><input list="fl" placeholder="Search ingredient" value="${esc(i.name||"")}" onchange="pickIng(${k},this.value)"><input type="number" inputmode="decimal" placeholder="amount" value="${i.g}" oninput="draft.ings[${k}].g=this.value;sum()"><select aria-label="Unit"${f?"":" disabled"} onchange="setIngU(${k},this.selectedIndex)">${f?U.map(x=>`<option${x.u===i.u?" selected":""}>${esc(x.u)}</option>`).join(""):"<option>-</option>"}</select><button class="x" onclick="rmIng(${k})">✕</button></div><small class="ingnut" id="ingnut-${k}"></small><input placeholder="Prep, e.g. diced" value="${esc(i.prep||"")}" oninput="draft.ings[${k}].prep=this.value" style="width:100%;margin:-2px 0 8px"></div>`}).join("");
 const its=items().filter(i=>i.t==="Recipes");
 return `<h2>${draft.id?"Edit recipe":"Recipes"}</h2><div class="card">${dl}<input placeholder="Recipe name" value="${esc(draft.name)}" oninput="draft.name=this.value" style="margin-bottom:10px"><textarea placeholder="Notes, e.g. steps or where the recipe came from (optional)" rows="2" oninput="draft.notes=this.value" style="margin-bottom:10px">${esc(draft.notes||"")}</textarea>${rows}
 <button class="alt" onclick="draft.ings.push({fid:'',g:'',name:''});render()">Add ingredient</button>
@@ -631,16 +675,18 @@ return `<h2>${draft.id?"Edit recipe":"Recipes"}</h2><div class="card">${dl}<inpu
 <div class="prev" id="sum"></div><div class="seg"><button onclick="addRec()">${draft.id?"Update recipe":"Save recipe"}</button>${draft.id?'<button class="alt" onclick="cancelEdit()">Cancel</button>':""}</div></div>
 <div class="card">${its.length?its.map(i=>{const m=mac(i,i.sg);return `<div class="row"><div><b>${esc(i.name)}</b><small>1 serving is ${r(i.sg)} g: ${r(m.k)} kcal, P ${r1(m.p)} C ${r1(m.c)} F ${r1(m.f)}${m.fi!=null?`, fibre ${r1(m.fi)}${i.inc&&i.inc.fi?"+":""}`:""}</small>${i.notes?`<small>${esc(i.notes)}</small>`:""}</div><div style="display:flex;gap:4px"><button class="alt" onclick="editRec('${i.id}')">Edit</button><button class="x" onclick="delRec('${i.id}')">Delete</button></div></div>`}).join(""):'<div class="empty">No recipes yet. Add foods first, then combine them here.</div>'}</div>`}
 function sum(){const e=$("#sum");if(!e)return;const t=rt(draft),w=+draft.cooked||(t.wu?0:t.w),s=+draft.servings||0;
+draft.ings.forEach((ing,k)=>{const el=document.getElementById("ingnut-"+k);if(!el)return;if(!ing.fid||!(+ing.g>0)){el.textContent="";return}const d=bkIngNut(ing);if(!d.ok){el.textContent=d.msg;return}el.textContent=`${r(d.line.k)} kcal · P ${r1(d.line.p)} g · C ${r1(d.line.c)} g · F ${r1(d.line.f)} g`+(d.line.fi!=null?` · fibre ${r1(d.line.fi)} g`:"")});
 if(t.miss){e.textContent="An ingredient uses a unit its food no longer has. Pick the unit again.";return}
 if(!w){e.textContent=t.wu?`Add a cooked weight in g, because some ingredients have no weight.`:"";return}
-e.textContent=`Total ${r(t.k)} kcal over ${r(w)} g`+(s?`, so ${r(w/s)} g and ${r(t.k/s)} kcal per serving`:"")+(!+draft.cooked&&t.ml?" (counting ml as g)":"")}
+const fib=t.h.fi?` · fibre ${r1(t.fi)} g`:"";
+e.textContent=`Whole batch (${r(t.w)} g from ingredients): ${r(t.k)} kcal · P ${r1(t.p)} g · C ${r1(t.c)} g · F ${r1(t.f)} g${fib}`+(s?` — per serving (${r(w/s)} g): ${r(t.k/s)} kcal · P ${r1(t.p/s)} g · C ${r1(t.c/s)} g · F ${r1(t.f/s)} g`+(t.h.fi?` · fibre ${r1(t.fi/s)} g`:""):"")+((+draft.cooked>0&&+draft.cooked!==t.w)?` (cooked weight entered ${r(+draft.cooked)} g)`:"")+(!+draft.cooked&&t.ml?" (counting ml as g)":"")}
 const blank=()=>({name:"",notes:"",ings:[{fid:"",g:"",name:""}],cooked:"",servings:""});
 function pickIng(k,v){const ing=draft.ings[k],oldF=ing.fid?S.foods.find(x=>x.id===ing.fid):null,oldU=oldF?(ing.u||baseU(oldF)):"",oldG=oldF?gramsOf(oldF,oldU,ing.g):0;
 const n=v.trim().toLowerCase();let f=S.foods.find(x=>x.name.toLowerCase()===n);if(!f){const d=DB.find(x=>x.n.toLowerCase()===n);if(d){f={id:uid(),name:d.n,k:d.k,p:d.p,c:d.c,f:d.f,sg:0};S.foods.push(f);save()}}
 if(f){const U=fUnits(f),same=oldF&&oldU?U.find(y=>y.u.toLowerCase()===oldU.toLowerCase()):null;
 if(same)ing.u=same.u;else{ing.u=U[0].u;if(oldG>0){const gpu=gramsPerUnit(f,ing.u);if(gpu>0)ing.g=rAmt(oldG/gpu)}}}else ing.u="";
 ing.name=f?f.name:v;ing.fid=f?f.id:"";render()}
-function setIngU(k,idx){const ing=draft.ings[k],f=S.foods.find(x=>x.id===ing.fid);if(!f)return;const U=fUnits(f);if(U[idx]){ing.g=convAmt(U,ing.u||baseU(f),U[idx].u,ing.g);ing.u=U[idx].u}sum()}
+function setIngU(k,idx){const ing=draft.ings[k],f=S.foods.find(x=>x.id===ing.fid);if(!f)return;const U=fUnits(f);if(U[idx]){ing.g=convAmt(U,ing.u||baseU(f),U[idx].u,ing.g);ing.u=U[idx].u}const amtInputs=document.querySelectorAll(".ing input[type=number]");if(amtInputs[k])amtInputs[k].value=ing.g;sum()}
 function rmIng(k){draft.ings.splice(k,1);if(!draft.ings.length)draft.ings.push({fid:"",g:"",name:""});render()}
 function editRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;draft={id:x.id,name:x.name,notes:x.notes||"",ings:x.ings.map(i=>{const f=S.foods.find(a=>a.id===i.fid),U=f?fUnits(f):[],m=f&&i.u?U.find(y=>y.u.toLowerCase()===i.u.toLowerCase()):null;return{fid:i.fid,g:i.g,name:f?f.name:"",u:f?(m?m.u:(i.u?U[0].u:baseU(f))):"",prep:i.prep||""}}),cooked:x.cooked||"",servings:x.servings||""};render();scrollTo(0,0)}
 function cancelEdit(){draft=blank();render()}
