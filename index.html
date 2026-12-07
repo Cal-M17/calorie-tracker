@@ -625,17 +625,37 @@ function loGo(q){const bc=/^\d{8,14}$/.test(q);if(q.length<(bc?8:3)||lo.q===q)re
 loT=setTimeout(async()=>{try{const x=await fetch("/api/foods?"+(bc?"code=":"q=")+encodeURIComponent(q),{headers:{Authorization:"Bearer "+await token()}}),j=await x.json();if(!x.ok)throw new Error(j.error||"Online search failed");if(lo.q!==q)return;lo={q,st:"ok",items:j.items||[],msg:""}}catch(e){if(lo.q!==q)return;lo={q,st:"err",items:[],msg:e.message}}res()},bc?0:600)}
 function logOff(i){const d=lo.items[i];if(!d)return;const p=d.per100;let f=S.foods.find(x=>x.name.toLowerCase()===d.name.toLowerCase());if(!f){f={id:uid(),name:d.name,k:p.k,p:p.p,c:p.c,f:p.f,fi:p.fi,su:p.su,fr:p.fr??null,sa:p.sa,sl:p.sl,sg:d.sg||0};S.foods.push(f);save()}lo={q:"",st:"",items:[],msg:""};pickItem(f.id)}
 // Barcode scanning. Native BarcodeDetector when the browser has it; otherwise
-// ZXing (@zxing/browser from jsDelivr, the CDN already used for supabase-js),
-// loaded only when a scan starts, never on page load. The overlay lives
-// outside #app so render() never destroys it mid-scan.
+// ZXing (@zxing/library UMD from jsDelivr, the CDN already used for
+// supabase-js), loaded only when a scan starts, never on page load. The
+// overlay lives outside #app so render() never destroys it mid-scan.
+// NOTE: Safari on iOS does NOT implement BarcodeDetector at all, so on an
+// iPhone the ZXing fallback is ALWAYS used. That is why the fallback loads
+// as a plain <script> tag (UMD: one file, Safari-friendly) instead of a
+// dynamic ESM import, and why the load has a 15-second timeout: a stalled
+// download must surface a retry instead of hanging on
+// "Loading the barcode reader…" forever.
 const SCAN_FMT=["ean_13","ean_8","upc_a","upc_e","code_128"];
-let scan={ctx:"today",stream:null,det:null,raf:0,reader:null,controls:null,done:false,last:"",lastT:0,zx:null};
+let scan={ctx:"today",stream:null,det:null,raf:0,reader:null,controls:null,done:false,last:"",lastT:0};
+const ZXING_UMD="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
+const ZXING_LOAD_MS=15000;
 let zxP=null;
-function scanLoadZxing(){if(!zxP)zxP=import("https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm").catch(e=>{zxP=null;throw e});return zxP}
+function scanLoadZxing(){
+if(window.ZXing&&window.ZXing.BrowserMultiFormatReader)return Promise.resolve(window.ZXing);
+if(zxP)return zxP;
+let tag=null,timer=0;
+const cleanup=()=>{clearTimeout(timer);if(tag&&tag.parentNode)tag.parentNode.removeChild(tag);tag=null};
+zxP=new Promise((res,rej)=>{
+tag=document.createElement("script");tag.src=ZXING_UMD;tag.async=true;
+tag.onload=()=>{clearTimeout(timer);if(window.ZXing&&window.ZXing.BrowserMultiFormatReader)res(window.ZXing);else{cleanup();rej(new Error("bad bundle"))}};
+tag.onerror=()=>{cleanup();rej(new Error("load failed"))};
+timer=setTimeout(()=>{cleanup();rej(new Error("timeout"))},ZXING_LOAD_MS);
+document.head.appendChild(tag);
+}).catch(e=>{zxP=null;throw e});
+return zxP}
 function scanStop(){if(scan.raf)cancelAnimationFrame(scan.raf);scan.raf=0;try{if(scan.controls&&scan.controls.stop)scan.controls.stop()}catch(e){}scan.controls=null;try{if(scan.reader&&scan.reader.reset)scan.reader.reset()}catch(e){}scan.reader=null;if(scan.stream){scan.stream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});scan.stream=null}const v=$("#scv");if(v){try{v.pause()}catch(e){}v.srcObject=null}}
 function closeScan(){scanStop();const e=$("#scan");if(e){e.hidden=true;e.innerHTML=""}}
 function scanType(){const c=scan.ctx;closeScan();setTimeout(()=>{const e=c==="foods"?($("#osq")||document.querySelector("#app .sw input")):$("#q");if(e){e.focus();if(e.select)e.select()}},0)}
-function scanErr(t){scanStop();const e=$("#scan");if(!e)return;e.innerHTML=`<p class="scanmsg">${esc(t)}</p><div class="scanbtns"><button onclick="scanType()">Type the barcode instead</button><button class="alt" onclick="closeScan()">Close</button></div>`}
+function scanErr(t,retry){scanStop();const e=$("#scan");if(!e)return;e.innerHTML=`<p class="scanmsg">${esc(t)}</p><div class="scanbtns">${retry?`<button onclick="openScan(scan.ctx)">Try again</button>`:""}<button onclick="scanType()">Type the barcode instead</button><button class="alt" onclick="closeScan()">Close</button></div>`}
 async function openScan(ctx){scanStop();scan.ctx=ctx;scan.done=false;scan.last="";scan.lastT=0;
 const e=$("#scan");if(!e)return;
 e.hidden=false;
@@ -650,16 +670,18 @@ try{await Promise.race([v.play(),new Promise(r=>setTimeout(r,800))])}catch(x){}
 if("BarcodeDetector"in window){try{scan.det=new BarcodeDetector({formats:SCAN_FMT})}catch(x){scan.det=null}}
 if(scan.det){scanLoop();return}
 const m=$("#scmsg");if(m)m.textContent="Loading the barcode reader\u2026";
-try{scan.zx=await scanLoadZxing();scanStartZxing()}catch(x){scanErr("The barcode reader couldn\u2019t load. Check you\u2019re online, then try again \u2014 or type the barcode instead.")}
+const stillT=setTimeout(()=>{const m2=$("#scmsg");if(m2&&m2.textContent.indexOf("Loading the barcode reader")===0)m2.textContent="Still loading the barcode reader\u2026"},5000);
+try{await scanLoadZxing();clearTimeout(stillT);scanStartZxing()}catch(x){clearTimeout(stillT);scanErr(x&&x.message==="timeout"?"The barcode reader is taking too long to load. Check you\u2019re online, then try again \u2014 or type the barcode instead.":"The barcode reader couldn\u2019t load. Check you\u2019re online, then try again \u2014 or type the barcode instead.",true)}
 }
 async function scanLoop(){if(!scan.det||scan.done||$("#scan").hidden)return;
 const v=$("#scv");
 try{if(v&&v.readyState>=2){const rs=await scan.det.detect(v);if(rs&&rs.length){scanGot(String(rs[0].rawValue||""));if(scan.done||$("#scan").hidden)return}}}catch(e){}
 scan.raf=requestAnimationFrame(scanLoop)}
-async function scanStartZxing(){const v=$("#scv");if(!v||$("#scan").hidden||!scan.stream||!scan.zx)return;
-try{scan.reader=new scan.zx.BrowserMultiFormatReader();
-scan.controls=await scan.reader.decodeFromStream(scan.stream,v,(res,err)=>{if(res)scanGot(res.getText())})}
-catch(x){if(!$("#scan").hidden)scanErr("The barcode reader couldn\u2019t start ("+(x&&x.name?x.name:"error")+"). Type the barcode instead.")}
+async function scanStartZxing(){const v=$("#scv");if(!v||$("#scan").hidden||!scan.stream||!window.ZXing||!window.ZXing.BrowserMultiFormatReader)return;
+try{scan.reader=new window.ZXing.BrowserMultiFormatReader();
+scan.controls=await scan.reader.decodeFromStream(scan.stream,v,(res,err)=>{if(res)scanGot(res.getText())});
+const m=$("#scmsg");if(m)m.textContent="Point the camera at a barcode"}
+catch(x){if(!$("#scan").hidden)scanErr("The barcode reader couldn\u2019t start ("+(x&&x.name?x.name:"error")+"). Type the barcode instead.",true)}
 }
 function scanGot(code){code=String(code||"").trim();if(!/^\d{8,14}$/.test(code))return;
 const now=Date.now();if(code===scan.last&&now-scan.lastT<3000)return;scan.last=code;scan.lastT=now;
