@@ -200,6 +200,9 @@ button.bking[aria-expanded="true"] .bkchev{transform:rotate(90deg)}
 .fdrail button:disabled{opacity:.28;cursor:default}
 .fdform{margin-top:12px}
 .fdform h3{margin-bottom:10px}
+.fdformtog{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;background:transparent;color:var(--tx);padding:2px 0;text-align:left}
+.fdformtog:focus-visible,#fdtog:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.fdformchev{flex:none;color:var(--mu);font-size:15px;line-height:1}
 button.fddel{color:var(--dn)}
 .fdback{margin-bottom:10px}
 .fddet h2{margin-bottom:2px;overflow-wrap:anywhere}
@@ -631,7 +634,7 @@ function edSave(){if(!ed)return;const l=S.log.find(x=>x.id===ed.id);if(!l){edClo
 if(ed.n0&&f!==1){const q=r1(+ed.amt),rs=ed.rest.replace(/\((\d+(?:\.\d+)?) g\)/,(a,g)=>`(${r(g*f)} g)`);l.label=(ed.rest==="g"?String(r(+ed.amt)):String(q))+" "+rs;M.concat(N).forEach(x=>{if(l[x]!=null)l[x]=Math.round(l[x]*f*100)/100})}
 l.name=nm;l.meal=ed.meal;l.date=ed.date;edClose();save();render()}
 function goTab(t){tab=t;if(t==="book"){bk.id=null;bk.msg="";bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}add.open=null;mealPushed=false;render();scrollTo(0,0)}
-function plusGo(k){closePlus();if(k==="quick"){openQuick();return}if(NAVD.some(x=>x[0]===k)){goTab(k);if(k==="chat")scrollTo(0,document.body.scrollHeight);return}if(k==="food"){fdUI.form=true;fdUI.detail=null}goTab(k==="food"?"foods":k==="rec"?"rec":"chart");setTimeout(()=>{const e=k==="food"?$("#fn"):k==="wt"?$("#wk"):$("#app .card input");if(e){e.scrollIntoView({block:"center"});try{e.focus({preventScroll:true})}catch(x){}}},0)}
+function plusGo(k){closePlus();if(k==="quick"){openQuick();return}if(NAVD.some(x=>x[0]===k)){goTab(k);if(k==="chat")scrollTo(0,document.body.scrollHeight);return}if(k==="food"){fdHarvest();fdUI.form=true;fdUI.detail=null}goTab(k==="food"?"foods":k==="rec"?"rec":"chart");setTimeout(()=>{const e=k==="food"?$("#fn"):k==="wt"?$("#wk"):$("#app .card input");if(e){e.scrollIntoView({block:"center"});try{e.focus({preventScroll:true})}catch(x){}}},0)}
 function nutScreen(L,T,G,K,NT,NM,nrow,pct){const dl=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"}),sh=(g,m)=>T.k?r(g*m/T.k*100):0;
 return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</button><div class="mtl"><div><b>Nutrition overview</b><small style="margin:0">${dl}</small></div></div></div>
 <div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div class="big">${r(T.k)} <span>of ${K} kcal</span></div><div class="tg"><button class="${S.left?"":"on"}" onclick="setLeft(false)">Consumed</button><button class="${S.left?"on":""}" onclick="setLeft(true)">Remaining</button></div></div><div class="bar"><i style="width:${pct}%"></i></div></div>
@@ -816,7 +819,7 @@ const ctx=scan.ctx;closeScan();
 if(ctx==="foods"){dq=code;render();onlineSearch()}
 else{add.q=code;render();loGo(code)}
 }
-function scanManual(c){c=String(c||"").replace(/\D/g,"");closeScan();if(/^\d{8,14}$/.test(c))dq=c;fdUI.form=true;fdUI.detail=null;if(tab!=="foods")goTab("foods");else render();setTimeout(()=>{const f=$("#fn");if(f){f.focus();f.scrollIntoView({block:"center"})}},0)}
+function scanManual(c){c=String(c||"").replace(/\D/g,"");closeScan();if(/^\d{8,14}$/.test(c))dq=c;fdHarvest();fdUI.form=true;fdUI.detail=null;if(tab!=="foods")goTab("foods");else render();setTimeout(()=>{const f=$("#fn");if(f){f.focus();f.scrollIntoView({block:"center"})}},0)}
 
 function qSearch(v){add.q=v;res()}
 function res(){const e=$("#res");if(!e)return;const q=add.q.trim().toLowerCase(),its=items();
@@ -911,10 +914,16 @@ fdRailSync()}
 function foodSearch(v){dq=v;fdListUpdate();dsearch(v)}
 function fdChip(c){fdUI.chip=c;fdListUpdate();
 const w=$(".fdwrap"),st=$(".fdstick");if(w&&st){const y=w.getBoundingClientRect().top+scrollY-st.offsetHeight-4;if(scrollY>y)scrollTo(0,Math.max(0,y));fdRailSync()}}
-function fdOpen(id){fdUI.scroll=scrollY;fdUI.detail=id;render();scrollTo(0,0)}
+function fdOpen(id){fdHarvest();fdUI.scroll=scrollY;fdUI.detail=id;render();scrollTo(0,0)}
 function fdBack(){fdUI.detail=null;render();scrollTo(0,fdUI.scroll||0);fdRailSync()}
 function fdFormScroll(){const e=$("#fdform"),st=$(".fdstick");if(e)scrollTo(0,Math.max(0,e.getBoundingClientRect().top+scrollY-(st?st.offsetHeight:150)-8))}
-function fdAdd(){fd={};fdUI.form=true;fdUI.fromDetail=null;fdUI.detail=null;render();fdFormScroll();
+/* The add/edit form is collapsible: collapsing harvests the typed values
+   into fd first, so reopening shows the draft intact. Only Cancel (and a
+   successful save) clears it. */
+function fdHarvest(){if(!$("#fdform"))return;FF.forEach(([i,k])=>{const e=$("#"+i);if(e)fd[k]=e.value});const bs=$("#fbs"),fy=$("#fy");if(bs)fd.bs=bs.value;if(fy)fd.fy=fy.value}
+function fdCollapse(){fdHarvest();fdUI.form=false;const back=fdUI.fromDetail;fdUI.detail=back&&fd.id===back?back:null;render();if(fdUI.detail)scrollTo(0,0);
+const t=fdUI.detail?document.querySelector(".fddet .seg button"):$("#fdtog");if(t)try{t.focus({preventScroll:true})}catch(e){}}
+function fdAdd(){if(fdUI.form){fdCollapse();return}fdUI.form=true;fdUI.fromDetail=null;fdUI.detail=null;render();fdFormScroll();
 setTimeout(()=>{const e=$("#fn");if(e)try{e.focus({preventScroll:true})}catch(x){e.focus()}},0)}
 const fdVal=(v,u)=>v==null?'<b class="unk">Unknown</b>':`<b>${Math.round(v*100)/100} ${u}</b>`;
 function fdDetail(f){const it=items().find(x=>x.id===f.id),used=S.recipes.filter(x=>(x.ings||[]).some(i=>i.fid===f.id));
@@ -927,15 +936,15 @@ return `<button class="alt fdback" onclick="fdBack()">‹ Foods</button><div cla
 ${fdMissing(f)?`<small style="margin-top:8px">Missing ${fdMissTxt(f)} data — tap Edit to add it from the packet label.</small>`:""}
 <div class="seg" style="margin:14px 0 0"><button onclick="editFood('${f.id}')">Edit</button><button class="alt fddel" onclick="delFood('${f.id}')">Delete</button></div></div>`}
 function fdFormHTML(){const bs=bsOf(fd),pl=bs==="s"?"per serving":bs==="ml"?"per 100 ml":"per 100 g",n=(i,p,k)=>`<input id="${i}" type="number" inputmode="decimal" placeholder="${p}" value="${fd[k]??""}">`;
-return `<div class="card fdform" id="fdform"><h3>${fd.id?"Edit food":"Add food"}</h3><div class="g2"><input id="fn" class="w" placeholder="Name, e.g. Semi-skimmed milk" value="${esc(fd.name||"")}"><div class="w"><small>The nutrition values below are per</small><select id="fbs" onchange="setFBasis(this.value)"><option value="g"${bs==="g"?" selected":""}>100 g</option><option value="ml"${bs==="ml"?" selected":""}>100 ml</option><option value="s"${bs==="s"?" selected":""}>1 serving (for example 5 chicken wings)</option></select></div>
+return `<div class="card fdform" id="fdform"><h3><button type="button" class="fdformtog" aria-expanded="true" aria-controls="fdform" aria-label="Hide ${fd.id?"edit":"add"} food" onclick="fdCollapse()"><span>${fd.id?"Edit food":"Add food"}</span> <span class="fdformchev" aria-hidden="true">▴</span></button></h3><div class="g2"><input id="fn" class="w" placeholder="Name, e.g. Semi-skimmed milk" value="${esc(fd.name||"")}"><div class="w"><small>The nutrition values below are per</small><select id="fbs" onchange="setFBasis(this.value)"><option value="g"${bs==="g"?" selected":""}>100 g</option><option value="ml"${bs==="ml"?" selected":""}>100 ml</option><option value="s"${bs==="s"?" selected":""}>1 serving (for example 5 chicken wings)</option></select></div>
 <div class="w"><small>${bs==="s"?"One serving is (number and measure, e.g. 5 wings or 1 tbsp)":"A serving, if you want measures like tbsp or slice (optional)"}</small><div class="g2" style="margin:0"><input id="fsq" type="number" inputmode="decimal" placeholder="Number, e.g. 5" value="${fd.bq||""}"><input id="fsu" list="fmu" placeholder="Measure, e.g. wings" value="${esc(fd.bu||"")}"></div><datalist id="fmu">${["tbsp","tsp","cup","ml","g","slice","piece","wing","can","scoop","pinch"].map(x=>`<option value="${x}">`).join("")}</datalist></div>
 <input id="fs" type="number" inputmode="decimal" class="w" placeholder="${bs==="s"?"Weight of one serving in g (optional)":"Weight of one serving in "+bs+" (needed for a measure)"}" value="${fd.sg||""}">
-${n("fk","kcal "+pl,"k")}${n("fp","Protein "+pl,"p")}${n("fc","Carbs "+pl,"c")}${n("ff","Fat "+pl,"f")}${n("fb","Fibre "+pl+" (optional)","fi")}${n("fg","Sugars "+pl+" (optional)","su")}${n("fq","Free sugars "+pl+" (optional)","fr")}${n("fa","Saturates "+pl+" (optional)","sa")}${n("fz","Salt "+pl+" (optional)","sl")}<div class="w"><small>Quick set for free sugars</small><select id="fy"><option value="">Leave as entered</option><option value="none">None: natural sugars (whole fruit, veg, plain milk)</option><option value="all">All of the sugars count (sweets, juice, sauces)</option></select></div></div><div class="prev" id="fmsg"></div><div class="seg"><button onclick="addFood()">${fd.id?"Update food":"Save food"}</button><button class="alt" onclick="cancelFood()">Cancel</button>${fd.id?`<button class="alt fddel" onclick="delFood('${fd.id}')">Delete</button>`:""}</div></div>`}
+${n("fk","kcal "+pl,"k")}${n("fp","Protein "+pl,"p")}${n("fc","Carbs "+pl,"c")}${n("ff","Fat "+pl,"f")}${n("fb","Fibre "+pl+" (optional)","fi")}${n("fg","Sugars "+pl+" (optional)","su")}${n("fq","Free sugars "+pl+" (optional)","fr")}${n("fa","Saturates "+pl+" (optional)","sa")}${n("fz","Salt "+pl+" (optional)","sl")}<div class="w"><small>Quick set for free sugars</small><select id="fy"><option value=""${!fd.fy?" selected":""}>Leave as entered</option><option value="none"${fd.fy==="none"?" selected":""}>None: natural sugars (whole fruit, veg, plain milk)</option><option value="all"${fd.fy==="all"?" selected":""}>All of the sugars count (sweets, juice, sauces)</option></select></div></div><div class="prev" id="fmsg"></div><div class="seg"><button onclick="addFood()">${fd.id?"Update food":"Save food"}</button><button class="alt" onclick="cancelFood()">Cancel</button>${fd.id?`<button class="alt fddel" onclick="delFood('${fd.id}')">Delete</button>`:""}</div></div>`}
 function vFoods(){if(fdUI.detail){const f=S.foods.find(x=>x.id===fdUI.detail);if(f)return fdDetail(f);fdUI.detail=null}
 const d=fdListData();
 return `<div class="fdhead"><h2>Foods</h2><small>${S.foods.length} food${S.foods.length===1?"":"s"}</small></div>
 <div class="fdstick">${sbox("osq","Search foods or type a barcode",dq,"foodSearch","if(event.key==='Enter')onlineSearch()")}
-<div class="fdacts"><button class="alt" onclick="fdAdd()">Add food</button><button class="alt" onclick="openScan('foods')">Scan barcode</button></div>
+<div class="fdacts"><button class="alt" id="fdtog" aria-expanded="${fdUI.form}" aria-controls="fdform" onclick="fdAdd()">${fdUI.form?`Hide ${fd.id?"edit":"add"} food`:fd.id?"Edit food":"Add food"} <span class="fdformchev" aria-hidden="true">${fdUI.form?"▴":"▾"}</span></button><button class="alt" onclick="openScan('foods')">Scan barcode</button></div>
 <div class="fdchips" role="group" aria-label="Filter foods">${FDCHIPS.map(([c,l])=>`<button data-chip="${c}" class="${fdUI.chip===c?"on":""}" aria-pressed="${fdUI.chip===c}" onclick="fdChip('${c}')">${l}</button>`).join("")}</div></div>
 ${fdUI.form?fdFormHTML():""}
 <div class="fdwrap"><div class="fdlist" id="fdlist">${d.html}</div><div class="fdrail" id="fdrail" aria-label="Jump to letter">${fdRailHTML(d.letters)}</div></div>
@@ -953,9 +962,9 @@ if(!fdFiltered().some(x=>x.id===o.id)){dq="";fdUI.chip="all"}
 render();
 const row=document.querySelector(`#fdlist .fdrow[data-main="1"][data-id="${o.id}"]`)||document.querySelector(`#fdlist .fdrow[data-id="${o.id}"]`),st=$(".fdstick");
 if(row)scrollTo(0,Math.max(0,row.getBoundingClientRect().top+scrollY-(st?st.offsetHeight:150)-8));fdRailSync()}
-function editFood(id){const f=S.foods.find(x=>x.id===id);if(!f)return;fd={...f};fdUI.form=true;fdUI.fromDetail=fdUI.detail===id?id:null;fdUI.detail=null;render();fdFormScroll()}
+function editFood(id){const f=S.foods.find(x=>x.id===id);if(!f)return;if(fd.id!==id)fd={...f};fdUI.form=true;fdUI.fromDetail=fdUI.detail===id?id:null;fdUI.detail=null;render();fdFormScroll()}
 const FF=[["fn","name"],["fk","k"],["fp","p"],["fc","c"],["ff","f"],["fb","fi"],["fg","su"],["fq","fr"],["fa","sa"],["fz","sl"],["fs","sg"],["fsq","bq"],["fsu","bu"]];
-function setFBasis(v){FF.forEach(([i,k])=>{const e=$("#"+i);if(e)fd[k]=e.value});fd.bs=v;render()}
+function setFBasis(v){fdHarvest();fd.bs=v;render()}
 function cancelFood(){const back=fdUI.fromDetail;fd={};fdUI.form=false;fdUI.fromDetail=null;fdUI.detail=back||null;render();if(back)scrollTo(0,0)}
 function delFood(id){const f=S.foods.find(x=>x.id===id);
 if(!confirm(`Delete “${f?f.name:"this food"}”? It will also be removed from any recipes that use it.`))return;
