@@ -171,6 +171,43 @@ button.bking[aria-expanded="true"] .bkchev{transform:rotate(90deg)}
 .bkgrid.sub{grid-template-columns:repeat(3,1fr)}
 .bkref{color:var(--mu)}
 .ingnut{display:block;color:var(--mu);margin:-2px 0 8px;font-size:13px}
+
+/* Foods library */
+.fdhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.fdhead h2{margin-bottom:6px}.fdhead small{margin:0;white-space:nowrap}
+.fdstick{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--bg);margin:0 -16px;padding:8px 16px 10px;border-bottom:1px solid var(--bd)}
+.fdacts{display:flex;gap:8px;margin-top:8px}
+.fdacts button{padding:7px 12px;font-size:14px}
+.fdchips{display:flex;gap:8px;margin-top:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:1px 0}
+.fdchips::-webkit-scrollbar{display:none}
+.fdchips button{flex:none;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:999px;padding:7px 13px;font-size:14px;font-weight:600;white-space:nowrap}
+.fdchips button.on{background:var(--ac);color:var(--on);border-color:var(--ac)}
+.fdwrap{display:flex;align-items:flex-start;gap:4px}
+.fdlist{flex:1;min-width:0}
+.fdsec{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);font-weight:700;margin:16px 4px 6px}
+.fdsec span{letter-spacing:0;text-transform:none;font-weight:500}
+.fdrows{padding:0;overflow:hidden}
+.fdrow{display:flex;align-items:center;gap:8px;width:100%;background:transparent;color:var(--tx);text-align:left;padding:10px 12px;border-radius:0;border-top:1px solid var(--bd);font-weight:500}
+.fdrow:first-child{border-top:0}
+.fdrow .fdnm{flex:1;min-width:0}
+.fdrow b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fdrow small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fdchev{flex:none;color:var(--mu);font-size:20px;line-height:1}
+.fdrow:focus-visible,.fdrail button:focus-visible,.fdchips button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.fdrail{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--fdstickh,150px) + 8px);flex:none;width:24px;height:max(338px,min(500px,calc(100dvh - 356px)));display:flex;flex-direction:column;margin-top:34px}
+.fdrail button{flex:1;min-height:0;background:transparent;color:var(--mu);padding:0;font-size:11px;font-weight:700;line-height:1;border-radius:999px}
+.fdrail button.on{background:var(--ac);color:var(--on)}
+.fdrail button:disabled{opacity:.28;cursor:default}
+.fdform{margin-top:12px}
+.fdform h3{margin-bottom:10px}
+button.fddel{color:var(--dn)}
+.fdback{margin-bottom:10px}
+.fddet h2{margin-bottom:2px;overflow-wrap:anywhere}
+.fdgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 8px;margin:12px 0}
+.fdgrid.sub{grid-template-columns:repeat(3,1fr);border-top:1px solid var(--bd);padding-top:12px;margin-top:0}
+.fdgrid small{display:block}
+.fdgrid b{font-size:17px;white-space:nowrap}
+.fdgrid b.unk{color:var(--mu);font-weight:600;font-size:13px}
 </style></head><body><main><div id="pb"></div><div id="banner"></div><div id="app"></div></main>
 <div id="pm" class="pm" hidden onclick="closePlus()"></div>
 <div id="em" class="em" hidden onclick="edClose()"></div>
@@ -594,7 +631,7 @@ function edSave(){if(!ed)return;const l=S.log.find(x=>x.id===ed.id);if(!l){edClo
 if(ed.n0&&f!==1){const q=r1(+ed.amt),rs=ed.rest.replace(/\((\d+(?:\.\d+)?) g\)/,(a,g)=>`(${r(g*f)} g)`);l.label=(ed.rest==="g"?String(r(+ed.amt)):String(q))+" "+rs;M.concat(N).forEach(x=>{if(l[x]!=null)l[x]=Math.round(l[x]*f*100)/100})}
 l.name=nm;l.meal=ed.meal;l.date=ed.date;edClose();save();render()}
 function goTab(t){tab=t;if(t==="book"){bk.id=null;bk.msg="";bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}add.open=null;mealPushed=false;render();scrollTo(0,0)}
-function plusGo(k){closePlus();if(k==="quick"){openQuick();return}if(NAVD.some(x=>x[0]===k)){goTab(k);if(k==="chat")scrollTo(0,document.body.scrollHeight);return}goTab(k==="food"?"foods":k==="rec"?"rec":"chart");setTimeout(()=>{const e=k==="food"?$("#fn"):k==="wt"?$("#wk"):$("#app .card input");if(e){e.scrollIntoView({block:"center"});try{e.focus({preventScroll:true})}catch(x){}}},0)}
+function plusGo(k){closePlus();if(k==="quick"){openQuick();return}if(NAVD.some(x=>x[0]===k)){goTab(k);if(k==="chat")scrollTo(0,document.body.scrollHeight);return}if(k==="food"){fdUI.form=true;fdUI.detail=null}goTab(k==="food"?"foods":k==="rec"?"rec":"chart");setTimeout(()=>{const e=k==="food"?$("#fn"):k==="wt"?$("#wk"):$("#app .card input");if(e){e.scrollIntoView({block:"center"});try{e.focus({preventScroll:true})}catch(x){}}},0)}
 function nutScreen(L,T,G,K,NT,NM,nrow,pct){const dl=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"}),sh=(g,m)=>T.k?r(g*m/T.k*100):0;
 return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</button><div class="mtl"><div><b>Nutrition overview</b><small style="margin:0">${dl}</small></div></div></div>
 <div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div class="big">${r(T.k)} <span>of ${K} kcal</span></div><div class="tg"><button class="${S.left?"":"on"}" onclick="setLeft(false)">Consumed</button><button class="${S.left?"on":""}" onclick="setLeft(true)">Remaining</button></div></div><div class="bar"><i style="width:${pct}%"></i></div></div>
@@ -779,7 +816,7 @@ const ctx=scan.ctx;closeScan();
 if(ctx==="foods"){dq=code;render();onlineSearch()}
 else{add.q=code;render();loGo(code)}
 }
-function scanManual(c){c=String(c||"").replace(/\D/g,"");closeScan();if(/^\d{8,14}$/.test(c))dq=c;if(tab!=="foods")goTab("foods");else render();setTimeout(()=>{const f=$("#fn");if(f){f.focus();f.scrollIntoView({block:"center"})}},0)}
+function scanManual(c){c=String(c||"").replace(/\D/g,"");closeScan();if(/^\d{8,14}$/.test(c))dq=c;fdUI.form=true;fdUI.detail=null;if(tab!=="foods")goTab("foods");else render();setTimeout(()=>{const f=$("#fn");if(f){f.focus();f.scrollIntoView({block:"center"})}},0)}
 
 function qSearch(v){add.q=v;res()}
 function res(){const e=$("#res");if(!e)return;const q=add.q.trim().toLowerCase(),its=items();
@@ -809,21 +846,121 @@ function entHTML(L){if(!L.length)return '<div class="empty">Nothing logged for t
 const gs=[...MEALS,"Other"].map(m=>[m,L.filter(l=>(MEALS.includes(l.meal)?l.meal:"Other")===m)]).filter(g=>g[1].length);
 return gs.map(([m,e])=>`<p style="margin:12px 0 0"><b>${m}</b> <small style="display:inline">${r(e.reduce((a,l)=>a+l.k,0))} kcal, ${r(e.reduce((a,l)=>a+l.p,0))} g protein</small></p>`+e.map(l=>`<div class="row"><div><b>${esc(l.name)}</b><small>${esc(l.label)}, ${r(l.k)} kcal, P ${r1(l.p)} C ${r1(l.c)} F ${r1(l.f)}</small></div><button class="x" onclick="delLog('${l.id}')">Delete</button></div>`).join("")).join("")}
 function delLog(id){S.log=S.log.filter(l=>l.id!==id);save();render()}
-function vFoods(){const bs=bsOf(fd),pl=bs==="s"?"per serving":bs==="ml"?"per 100 ml":"per 100 g",n=(i,p,k)=>`<input id="${i}" type="number" inputmode="decimal" placeholder="${p}" value="${fd[k]??""}">`;
-return `<h2>Foods</h2><div class="card"><h3>UK starter ingredients</h3>${sbox("osq","Search a food, or type a barcode",dq,"dsearch","if(event.key==='Enter')onlineSearch()")}<small style="margin:6px 0">Approximate values per 100 g. Check them against your packet label.</small><div id="dr"></div><div class="seg" style="margin-top:8px"><button class="alt" onclick="onlineSearch()">Search UK products online</button><button class="alt" onclick="openScan('foods')">Scan barcode</button></div><div id="or"></div></div><div class="card"><div class="g2"><input id="fn" class="w" placeholder="Name, e.g. Semi-skimmed milk" value="${esc(fd.name||"")}"><div class="w"><small>The nutrition values below are per</small><select id="fbs" onchange="setFBasis(this.value)"><option value="g"${bs==="g"?" selected":""}>100 g</option><option value="ml"${bs==="ml"?" selected":""}>100 ml</option><option value="s"${bs==="s"?" selected":""}>1 serving (for example 5 chicken wings)</option></select></div>
+/* Foods library: sticky search over your own foods (starter/online results
+   stay underneath), one chip row, A-Z list with a right-hand alphabet rail,
+   nutrition detail on tap, add/edit form collapsed until needed.
+   Category chips join FDCHIPS in this same row once foods.category exists. */
+let fdUI={chip:"all",form:false,detail:null,scroll:0,fromDetail:null};
+const FDCHIPS=[["all","All"],["used","Most often used"],["recipes","In recipes"],["missing","Missing data"]];
+const fdLetter=f=>{const c=String((f&&f.name)||"").trim().charAt(0).toUpperCase();return c>="A"&&c<="Z"?c:"#"};
+const fdSorted=a=>[...a].sort((x,y)=>x.name.localeCompare(y.name));
+const fdBasis=f=>bsOf(f)==="s"?(ownU(f)?`per ${r1(+f.bq>0?+f.bq:1)} ${ownU(f)}`:"per serving"):"per 100 "+bsOf(f);
+const fdFree=f=>f.fr??(f.su===0?0:null);
+const fdMissing=f=>f.fi==null||fdFree(f)==null;
+const fdMissTxt=f=>[f.fi==null?"fibre":null,fdFree(f)==null?"free sugars":null].filter(Boolean).join(" and ");
+/* Log entries store the food name, not its id, so "most often used" matches
+   entry names to food names (case-insensitive, exact) across both profiles
+   over the last 90 days. Renaming a food orphans its older entries. */
+function fdRank(){const cut=addD(today(),-89),td=today(),m=new Map();
+(S.profiles||[]).forEach(p=>(p.log||[]).forEach(l=>{if(!l||!l.date||l.date<cut||l.date>td)return;const k=String(l.name||"").trim().toLowerCase();if(!k)return;const x=m.get(k)||{n:0,last:""};x.n++;if(l.date>x.last)x.last=l.date;m.set(k,x)}));
+return S.foods.map(f=>({f,...(m.get(f.name.trim().toLowerCase())||{n:0,last:""})})).filter(x=>x.n>0)
+.sort((a,b)=>b.n-a.n||b.last.localeCompare(a.last)||a.f.name.localeCompare(b.f.name)).map(x=>x.f)}
+function fdFiltered(){const q=dq.trim().toLowerCase();let a;
+if(fdUI.chip==="used")a=fdRank();
+else if(fdUI.chip==="recipes"){const ids=new Set();S.recipes.forEach(x=>(x.ings||[]).forEach(i=>ids.add(i.fid)));a=fdSorted(S.foods.filter(f=>ids.has(f.id)))}
+else if(fdUI.chip==="missing")a=fdSorted(S.foods.filter(fdMissing));
+else a=fdSorted(S.foods);
+if(q)a=a.filter(f=>f.name.toLowerCase().includes(q));
+return fdUI.chip==="used"?a.slice(0,20):a}
+function fdRow(f,main){return `<button class="fdrow" data-id="${f.id}" data-letter="${fdLetter(f)}" data-main="${main?1:0}" onclick="fdOpen('${f.id}')"><span class="fdnm"><b>${esc(f.name)}</b><small>${fdBasis(f)} &middot; ${r(f.k)} kcal &middot; P ${r1(f.p)} g${fdUI.chip==="missing"&&fdMissing(f)?` &middot; missing ${fdMissTxt(f)}`:""}</small></span><span class="fdchev" aria-hidden="true">›</span></button>`}
+function fdListData(){const q=dq.trim();
+if(!S.foods.length)return{html:'<div class="card"><div class="empty">No foods yet. Search above, scan a barcode, or tap Add food to copy values from the packet label.</div></div>',letters:new Set()};
+if(fdUI.chip==="all"&&!q){const top=fdRank().slice(0,5),all=fdSorted(S.foods);
+return{html:(top.length?`<div class="fdsec">Most often used</div><div class="card fdrows">${top.map(f=>fdRow(f,false)).join("")}</div>`:"")
++`<div class="fdsec">All foods A–Z</div><div class="card fdrows">${all.map(f=>fdRow(f,true)).join("")}</div>`,
+letters:new Set(all.map(fdLetter))}}
+const a=fdFiltered(),lab=(FDCHIPS.find(c=>c[0]===fdUI.chip)||[])[1]||"Your foods";
+const empty=q?`No foods in your library match “${esc(q)}”. Starter and online results are below.`
+:fdUI.chip==="used"?"Nothing logged in the last 90 days matches a food in your library yet."
+:fdUI.chip==="recipes"?"No foods are used in a recipe yet."
+:fdUI.chip==="missing"?"Every food has fibre and free sugars data.":"No foods to show.";
+return{html:`<div class="fdsec">${fdUI.chip==="all"?"Your foods":lab} <span>&middot; ${a.length}</span></div>`
++(a.length?`<div class="card fdrows">${a.map(f=>fdRow(f,true)).join("")}</div>`:`<div class="card"><div class="empty">${empty}</div></div>`),
+letters:new Set(a.map(fdLetter))}}
+function fdRailHTML(letters){return "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(L=>
+`<button data-l="${L}"${letters.has(L)?` onclick="fdJump('${L}')" aria-label="Jump to ${L}"`:" disabled"}>${L}</button>`).join("")}
+function fdRailSync(){const rail=$("#fdrail");if(!rail)return;
+const st=$(".fdstick"),sh=st?st.offsetHeight:150;
+document.documentElement.style.setProperty("--fdstickh",sh+"px");
+const rows=[...document.querySelectorAll('#fdlist .fdrow[data-main="1"]')];if(!rows.length)return;
+let cur=rows[0].dataset.letter;
+for(const row of rows){if(row.getBoundingClientRect().top<=sh+16)cur=row.dataset.letter;else break}
+if(scrollY>10&&scrollY+innerHeight>=document.documentElement.scrollHeight-2)cur=rows[rows.length-1].dataset.letter;
+rail.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.l===cur))}
+let fdRaf=0;
+addEventListener("scroll",()=>{if(tab!=="foods"||fdRaf)return;fdRaf=requestAnimationFrame(()=>{fdRaf=0;fdRailSync()})},{passive:true});
+addEventListener("resize",()=>{if(tab==="foods")fdRailSync()});
+function fdJump(L){const t=[...document.querySelectorAll('#fdlist .fdrow[data-main="1"]')].find(x=>x.dataset.letter===L);if(!t)return;
+const st=$(".fdstick"),sh=st?st.offsetHeight:150;
+scrollTo(0,t.getBoundingClientRect().top+scrollY-sh-8);fdRailSync()}
+function fdListUpdate(){const e=$("#fdlist");if(!e)return;const d=fdListData();e.innerHTML=d.html;
+const rail=$("#fdrail");if(rail)rail.innerHTML=fdRailHTML(d.letters);
+const start=$("#fdstart");if(start)start.style.display=dq.trim()?"":"none";
+document.querySelectorAll(".fdchips button").forEach(b=>{const on=b.dataset.chip===fdUI.chip;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
+fdRailSync()}
+function foodSearch(v){dq=v;fdListUpdate();dsearch(v)}
+function fdChip(c){fdUI.chip=c;fdListUpdate();
+const w=$(".fdwrap"),st=$(".fdstick");if(w&&st){const y=w.getBoundingClientRect().top+scrollY-st.offsetHeight-4;if(scrollY>y)scrollTo(0,Math.max(0,y));fdRailSync()}}
+function fdOpen(id){fdUI.scroll=scrollY;fdUI.detail=id;render();scrollTo(0,0)}
+function fdBack(){fdUI.detail=null;render();scrollTo(0,fdUI.scroll||0);fdRailSync()}
+function fdFormScroll(){const e=$("#fdform"),st=$(".fdstick");if(e)scrollTo(0,Math.max(0,e.getBoundingClientRect().top+scrollY-(st?st.offsetHeight:150)-8))}
+function fdAdd(){fd={};fdUI.form=true;fdUI.fromDetail=null;fdUI.detail=null;render();fdFormScroll();
+setTimeout(()=>{const e=$("#fn");if(e)try{e.focus({preventScroll:true})}catch(x){e.focus()}},0)}
+const fdVal=(v,u)=>v==null?'<b class="unk">Unknown</b>':`<b>${Math.round(v*100)/100} ${u}</b>`;
+function fdDetail(f){const it=items().find(x=>x.id===f.id),used=S.recipes.filter(x=>(x.ings||[]).some(i=>i.fid===f.id));
+const ms=Array.isArray(f.measures)?f.measures:[];
+return `<button class="alt fdback" onclick="fdBack()">‹ Foods</button><div class="card fddet"><h2>${esc(f.name)}</h2>
+<small>Values ${fdBasis(f)}${it&&it.svt&&!it.svt.startsWith("Values are")?` &middot; ${esc(it.svt)}`:""}${ms.length?`<br>Measures: ${ms.map(m=>`${esc(m.u)} = ${r1(m.g)} g`).join(", ")}`:""}</small>
+<div class="fdgrid"><div><small>Calories</small><b>${r(f.k)} kcal</b></div><div><small>Protein</small>${fdVal(f.p,"g")}</div><div><small>Carbs</small>${fdVal(f.c,"g")}</div><div><small>Fat</small>${fdVal(f.f,"g")}</div></div>
+<div class="fdgrid sub"><div><small>Fibre</small>${fdVal(f.fi,"g")}</div><div><small>Total sugars</small>${fdVal(f.su,"g")}</div><div><small>Free sugars</small>${fdVal(fdFree(f),"g")}</div><div><small>Saturates</small>${fdVal(f.sa,"g")}</div><div><small>Salt</small>${fdVal(f.sl,"g")}</div></div>
+<small>${used.length?`Used in ${used.length} recipe${used.length===1?"":"s"}: ${used.map(x=>esc(x.name)).join(", ")}`:"Not used in any recipe yet."}</small>
+${fdMissing(f)?`<small style="margin-top:8px">Missing ${fdMissTxt(f)} data — tap Edit to add it from the packet label.</small>`:""}
+<div class="seg" style="margin:14px 0 0"><button onclick="editFood('${f.id}')">Edit</button><button class="alt fddel" onclick="delFood('${f.id}')">Delete</button></div></div>`}
+function fdFormHTML(){const bs=bsOf(fd),pl=bs==="s"?"per serving":bs==="ml"?"per 100 ml":"per 100 g",n=(i,p,k)=>`<input id="${i}" type="number" inputmode="decimal" placeholder="${p}" value="${fd[k]??""}">`;
+return `<div class="card fdform" id="fdform"><h3>${fd.id?"Edit food":"Add food"}</h3><div class="g2"><input id="fn" class="w" placeholder="Name, e.g. Semi-skimmed milk" value="${esc(fd.name||"")}"><div class="w"><small>The nutrition values below are per</small><select id="fbs" onchange="setFBasis(this.value)"><option value="g"${bs==="g"?" selected":""}>100 g</option><option value="ml"${bs==="ml"?" selected":""}>100 ml</option><option value="s"${bs==="s"?" selected":""}>1 serving (for example 5 chicken wings)</option></select></div>
 <div class="w"><small>${bs==="s"?"One serving is (number and measure, e.g. 5 wings or 1 tbsp)":"A serving, if you want measures like tbsp or slice (optional)"}</small><div class="g2" style="margin:0"><input id="fsq" type="number" inputmode="decimal" placeholder="Number, e.g. 5" value="${fd.bq||""}"><input id="fsu" list="fmu" placeholder="Measure, e.g. wings" value="${esc(fd.bu||"")}"></div><datalist id="fmu">${["tbsp","tsp","cup","ml","g","slice","piece","wing","can","scoop","pinch"].map(x=>`<option value="${x}">`).join("")}</datalist></div>
 <input id="fs" type="number" inputmode="decimal" class="w" placeholder="${bs==="s"?"Weight of one serving in g (optional)":"Weight of one serving in "+bs+" (needed for a measure)"}" value="${fd.sg||""}">
-${n("fk","kcal "+pl,"k")}${n("fp","Protein "+pl,"p")}${n("fc","Carbs "+pl,"c")}${n("ff","Fat "+pl,"f")}${n("fb","Fibre "+pl+" (optional)","fi")}${n("fg","Sugars "+pl+" (optional)","su")}${n("fq","Free sugars "+pl+" (optional)","fr")}${n("fa","Saturates "+pl+" (optional)","sa")}${n("fz","Salt "+pl+" (optional)","sl")}<div class="w"><small>Quick set for free sugars</small><select id="fy"><option value="">Leave as entered</option><option value="none">None: natural sugars (whole fruit, veg, plain milk)</option><option value="all">All of the sugars count (sweets, juice, sauces)</option></select></div></div><div class="prev" id="fmsg"></div><div class="seg"><button onclick="addFood()">${fd.id?"Update food":"Save food"}</button>${fd.id?'<button class="alt" onclick="cancelFood()">Cancel</button>':""}</div></div>
-<div class="card">${S.foods.length?S.foods.map(f=>`<div class="row"><div><b>${esc(f.name)}</b><small>Per ${bsOf(f)==="s"?(ownU(f)?r1(+f.bq>0?+f.bq:1)+" "+ownU(f):"serving"):"100 "+bsOf(f)}: ${r(f.k)} kcal, P ${r1(f.p)} C ${r1(f.c)} F ${r1(f.f)}${f.fi!=null?`, fibre ${r1(f.fi)}`:""}${f.fr!=null?`, free sugars ${r1(f.fr)}`:""}</small></div><div style="display:flex;gap:4px"><button class="alt" onclick="editFood('${f.id}')">Edit</button><button class="x" onclick="delFood('${f.id}')">Delete</button></div></div>`).join(""):'<div class="empty">No foods yet. Copy values from the packet label.</div>'}</div>`}
+${n("fk","kcal "+pl,"k")}${n("fp","Protein "+pl,"p")}${n("fc","Carbs "+pl,"c")}${n("ff","Fat "+pl,"f")}${n("fb","Fibre "+pl+" (optional)","fi")}${n("fg","Sugars "+pl+" (optional)","su")}${n("fq","Free sugars "+pl+" (optional)","fr")}${n("fa","Saturates "+pl+" (optional)","sa")}${n("fz","Salt "+pl+" (optional)","sl")}<div class="w"><small>Quick set for free sugars</small><select id="fy"><option value="">Leave as entered</option><option value="none">None: natural sugars (whole fruit, veg, plain milk)</option><option value="all">All of the sugars count (sweets, juice, sauces)</option></select></div></div><div class="prev" id="fmsg"></div><div class="seg"><button onclick="addFood()">${fd.id?"Update food":"Save food"}</button><button class="alt" onclick="cancelFood()">Cancel</button>${fd.id?`<button class="alt fddel" onclick="delFood('${fd.id}')">Delete</button>`:""}</div></div>`}
+function vFoods(){if(fdUI.detail){const f=S.foods.find(x=>x.id===fdUI.detail);if(f)return fdDetail(f);fdUI.detail=null}
+const d=fdListData();
+return `<div class="fdhead"><h2>Foods</h2><small>${S.foods.length} food${S.foods.length===1?"":"s"}</small></div>
+<div class="fdstick">${sbox("osq","Search foods or type a barcode",dq,"foodSearch","if(event.key==='Enter')onlineSearch()")}
+<div class="fdacts"><button class="alt" onclick="fdAdd()">Add food</button><button class="alt" onclick="openScan('foods')">Scan barcode</button></div>
+<div class="fdchips" role="group" aria-label="Filter foods">${FDCHIPS.map(([c,l])=>`<button data-chip="${c}" class="${fdUI.chip===c?"on":""}" aria-pressed="${fdUI.chip===c}" onclick="fdChip('${c}')">${l}</button>`).join("")}</div></div>
+${fdUI.form?fdFormHTML():""}
+<div class="fdwrap"><div class="fdlist" id="fdlist">${d.html}</div><div class="fdrail" id="fdrail" aria-label="Jump to letter">${fdRailHTML(d.letters)}</div></div>
+<div class="card" id="fdstart"${dq.trim()?"":' style="display:none"'}><h3>Starter ingredients and online products</h3><small style="margin:6px 0">Not in your foods yet. Starter values are approximate, per 100 g — check them against your packet label.</small><div id="dr"></div><div class="seg" style="margin-top:8px"><button class="alt" onclick="onlineSearch()">Search UK products online</button><button class="alt" onclick="openScan('foods')">Scan barcode</button></div><div id="or"></div></div>`}
 function addFood(){const v=i=>+$("#"+i).value||0,nv=i=>{const x=$("#"+i).value;return x===""?null:+x},name=$("#fn").value.trim(),fy=()=>{const m=$("#fy").value,su=nv("fg");if(m==="none")return 0;if(m==="all")return su;return nv("fq")};if(!name)return;
 const bs=$("#fbs").value,bq0=+$("#fsq").value||0,bu=$("#fsu").value.replace(/[<>"'`\\]/g,"").trim().slice(0,24),sg0=v("fs"),own=bu&&!(/^(serving|g|ml)$/i.test(bu)),fm=$("#fmsg");
 if(bs!=="s"&&own&&!sg0){fm.textContent=`To use “${bu}”, enter how much one serving weighs in ${bs}.`;return}
-const o={id:fd.id||uid(),bs,bu:own||bs==="s"&&bu?bu:"",bq:own||bs==="s"&&bu?(bq0||1):0,name,k:v("fk"),p:v("fp"),c:v("fc"),f:v("ff"),fi:nv("fb"),su:nv("fg"),fr:fy(),sa:nv("fa"),sl:nv("fz"),sg:v("fs")||0},i=S.foods.findIndex(x=>x.id===o.id);if(i>=0)S.foods[i]=o;else S.foods.push(o);fd={};save();render()}
-function editFood(id){fd={...S.foods.find(f=>f.id===id)};render();scrollTo(0,0)}
+const wasId=fd.id||null,back=fdUI.fromDetail;
+const o={id:fd.id||uid(),bs,bu:own||bs==="s"&&bu?bu:"",bq:own||bs==="s"&&bu?(bq0||1):0,name,k:v("fk"),p:v("fp"),c:v("fc"),f:v("ff"),fi:nv("fb"),su:nv("fg"),fr:fy(),sa:nv("fa"),sl:nv("fz"),sg:v("fs")||0},i=S.foods.findIndex(x=>x.id===o.id);
+if(i>=0){if(S.foods[i].measures)o.measures=S.foods[i].measures;S.foods[i]=o}else S.foods.push(o);
+fd={};fdUI.form=false;fdUI.fromDetail=null;save();
+if(wasId&&back===wasId){fdUI.detail=wasId;render();scrollTo(0,0);return}
+fdUI.detail=null;
+if(!fdFiltered().some(x=>x.id===o.id)){dq="";fdUI.chip="all"}
+render();
+const row=document.querySelector(`#fdlist .fdrow[data-main="1"][data-id="${o.id}"]`)||document.querySelector(`#fdlist .fdrow[data-id="${o.id}"]`),st=$(".fdstick");
+if(row)scrollTo(0,Math.max(0,row.getBoundingClientRect().top+scrollY-(st?st.offsetHeight:150)-8));fdRailSync()}
+function editFood(id){const f=S.foods.find(x=>x.id===id);if(!f)return;fd={...f};fdUI.form=true;fdUI.fromDetail=fdUI.detail===id?id:null;fdUI.detail=null;render();fdFormScroll()}
 const FF=[["fn","name"],["fk","k"],["fp","p"],["fc","c"],["ff","f"],["fb","fi"],["fg","su"],["fq","fr"],["fa","sa"],["fz","sl"],["fs","sg"],["fsq","bq"],["fsu","bu"]];
 function setFBasis(v){FF.forEach(([i,k])=>{const e=$("#"+i);if(e)fd[k]=e.value});fd.bs=v;render()}
-function cancelFood(){fd={};render()}
-function delFood(id){S.foods=S.foods.filter(f=>f.id!==id);S.recipes.forEach(r=>r.ings=r.ings.filter(i=>i.fid!==id));save();render()}
+function cancelFood(){const back=fdUI.fromDetail;fd={};fdUI.form=false;fdUI.fromDetail=null;fdUI.detail=back||null;render();if(back)scrollTo(0,0)}
+function delFood(id){const f=S.foods.find(x=>x.id===id);
+if(!confirm(`Delete “${f?f.name:"this food"}”? It will also be removed from any recipes that use it.`))return;
+S.foods=S.foods.filter(x=>x.id!==id);S.recipes.forEach(r=>r.ings=r.ings.filter(i=>i.fid!==id));
+if(fd.id===id)fd={};fdUI.detail=null;fdUI.form=false;fdUI.fromDetail=null;save();render();scrollTo(0,fdUI.scroll||0);fdRailSync()}
 const sbox=(id,ph,val,fn,key)=>`<div class="sw"><input ${id?`id="${id}" `:""}placeholder="${ph}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(val)}" oninput="${fn}(this.value);clrShow(this)"${key?` onkeydown="${key}"`:""}><button type="button" class="clr" aria-label="Clear search" style="display:${val?"flex":"none"}" onclick="clrGo(this,'${fn}')">×</button></div>`;
 function clrShow(i){i.nextElementSibling.style.display=i.value?"flex":"none"}
 function clrGo(b,fn){const i=b.previousElementSibling;i.value="";b.style.display="none";window[fn]("");i.focus()}
@@ -934,7 +1071,7 @@ function vMore(){return `<h2>Settings</h2><div class="card"><h3>Account</h3><sma
 <div class="card"><h3>Backup</h3><small style="margin-bottom:8px">Your data is saved to your account. Export a copy now and then as a backup. To bring in an older backup, paste it here and choose which profile in the file is yours.</small><textarea id="bk" rows="5" placeholder="Export fills this box. Paste a backup here to import."></textarea>
 <small style="margin-top:10px">Import from file profile</small><select id="ip"><option value="0">First profile</option><option value="1">Second profile</option></select><div class="seg" style="margin-top:10px"><button onclick="exp()">Export</button><button class="alt" onclick="importLegacy()">Import</button></div><small id="bm"></small></div>`}
 function exp(){const b=$("#bk");b.value=JSON.stringify(S);b.select();try{navigator.clipboard.writeText(b.value);$("#bm").textContent="Exported and copied."}catch(e){$("#bm").textContent="Exported. Copy the text above."}}
-function render(){$("#pb").innerHTML=`<select aria-label="Profile" onchange="setProf(this.value)">${S.profiles.map(p=>`<option value="${p.id}"${p.id===S.cur?" selected":""}>${esc(p.name)}</option>`).join("")}</select><small id="sync">${syncTxt}</small>`;$("#app").innerHTML={today:vToday,foods:vFoods,rec:vRec,chart:vChart,chat:vChat,more:vMore,book:vBook}[tab]();document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));prev();sum();res();wkRestore();if(tab==="foods"){dsearch(dq);offShow()}}
+function render(){$("#pb").innerHTML=`<select aria-label="Profile" onchange="setProf(this.value)">${S.profiles.map(p=>`<option value="${p.id}"${p.id===S.cur?" selected":""}>${esc(p.name)}</option>`).join("")}</select><small id="sync">${syncTxt}</small>`;$("#app").innerHTML={today:vToday,foods:vFoods,rec:vRec,chart:vChart,chat:vChat,more:vMore,book:vBook}[tab]();document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));prev();sum();res();wkRestore();if(tab==="foods"){dsearch(dq);offShow();fdRailSync()}}
 buildNav();
 boot();
 </script></body></html>
