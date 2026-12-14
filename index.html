@@ -81,6 +81,32 @@ body:not(.ready) nav{display:none}
 .lg{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:10px 0 0;color:var(--mu);font-size:14px}.lg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .mbs{border-top:1px solid var(--bd);margin-top:16px;padding-top:16px}.mb>span{color:var(--tx);font-weight:700}.mb b{color:var(--mu)}
 .ovt{display:flex;justify-content:center;margin-top:14px}.ovt .tg button{padding:7px 16px;font-size:13px}
+.ovview{overflow:hidden;touch-action:pan-y}
+.ovtrack{display:flex;transition:transform .35s ease}
+@media (prefers-reduced-motion:reduce){.ovtrack{transition:none}}
+.ovpanel{flex:0 0 100%;min-width:0;display:flex;flex-direction:column}
+.ovdots{display:flex;justify-content:center;gap:4px;margin-top:10px}
+.ovdot{width:24px;height:24px;padding:0;background:transparent;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.ovdot i{width:10px;height:10px;border-radius:50%;border:2px solid var(--ac);display:block}
+.ovdot.on i{background:var(--ac)}
+.ovdot:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.ovq,.ovw{flex:1;display:flex;flex-direction:column;justify-content:space-between}
+.ovlab{text-align:center;color:var(--mu);font-size:12px;font-weight:700;letter-spacing:.14em;margin-top:14px}
+.ovbig{text-align:center;font-family:"Fraunces",Georgia,"Times New Roman",serif;font-weight:600;font-size:clamp(40px,14vw,54px);line-height:1.05;letter-spacing:-.02em;font-variant-numeric:lining-nums;margin-top:4px}
+.ovbig span{font-size:22px;color:var(--mu);margin-left:2px}
+.ovsub{text-align:center;color:var(--mu);font-size:14px;margin-top:6px}
+.ovnote{display:block;color:var(--mu);font-size:13px;text-align:center;margin-top:10px}
+.ovchart{display:flex;gap:6px;margin-top:14px}
+.ovday{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.ovkv{font-size:10px;color:var(--mu);height:14px;line-height:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ovbarwrap{height:104px;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--bd)}
+.ovbar{width:min(26px,72%);min-height:3px;border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--ac) 55%,var(--card))}
+.ovday.sel .ovbar{background:var(--ac)}
+.ovday.empty .ovbar{background:var(--bd)}
+.ovdl{font-size:12px;color:var(--mu);line-height:1.2;text-align:center}
+.ovdl b{display:block;font-size:13px}
+.ovday.sel .ovdl{color:var(--tx);font-weight:700}
+.ovstats .mb b{display:block;font-size:20px;color:var(--tx);margin-top:4px}
 .wkrow{display:flex;align-items:center;gap:10px;margin-top:14px}
 .wk{display:flex;flex:1;min-width:0;position:relative;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:6px 0;margin:-6px 0;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}.wk::-webkit-scrollbar{display:none}.alt:disabled{opacity:.35;pointer-events:none}
 .dot{flex:0 0 calc(100%/7);scroll-snap-align:start;background:none;color:var(--mu);border:0;padding:2px;border-radius:8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500}
@@ -586,6 +612,68 @@ return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</but
 <div class="card mscr"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div class="big">${r(T.k)} <span>kcal</span></div><small style="margin:0;text-align:right">Day so far ${r(day.k)} of ${K}</small></div><div style="margin-top:10px">${msHTML(T)}</div></div>
 ${m==="Other"?"":`<div class="card">${addBox(m)}</div>`}
 <div class="card"><h3>Entries</h3>${E.length?entRows(E):'<div class="empty">Nothing logged yet.</div>'}</div>`}
+// Swipeable Nutrition overview panels. The Today panel is the original card
+// content unchanged; Quality and Week so far sit beside it in a swipe track.
+// Panels come from the OV_PANELS registry, rendered in the order stored in
+// localStorage plate_ov_panels (per device, like plate_nav), so a future
+// Settings chooser only has to write that key via ovSelSave(). "today" is
+// always included. ovPanel is module state (like bk), so the chosen panel
+// survives re-renders and stays put across date/profile changes; it is
+// clamped if the stored selection shrinks.
+let ovPanel=0,ovSuppressClick=0,ovTouchX=null,ovTouchY=null;
+function ovQuality(ctx){const L=ctx.L,NT=ctx.NT,NM=ctx.NM,NI=ctx.NI,NG=ctx.NG;
+const unk=n=>L.length>0&&NM[n]===L.length;
+const fiGoal=NG[0][2],diff=fiGoal-NT.fi;
+const head=unk("fi")?`<div class="ovbig">—</div><div class="ovsub">no fibre data yet</div>`
+:`<div class="ovbig">${r1(NT.fi)}<span>g</span></div><div class="ovsub">fibre of ${r1(fiGoal)}g · ${diff>0?r1(diff)+"g still to go":diff<0?r1(-diff)+"g over":"target reached"}</div>`;
+const rows=NG.map(a=>{const n=a[0];
+if(unk(n))return `<div style="margin-top:10px"><div style="display:flex;justify-content:space-between"><span>${a[1]}</span><span><b style="color:var(--mu)">unknown</b></span></div><div class="bar" style="margin:4px 0"><i style="width:0%"></i></div></div>`;
+return pb(a[1],NT[n],a[2],a[3]&&NT[n]>a[2]?"--dn":"--ac",a[3])}).join("");
+const notes=[];
+NG.forEach(a=>{const n=a[0],lab=a[1].toLowerCase();if(unk(n))return;const bits=[];
+if(NM[n])bits.push(`${NM[n]} ${NM[n]===1?"entry has":"entries have"} no ${lab} data, so ${lab} may be higher`);
+if(NI[n])bits.push(`${NI[n]} recipe${NI[n]===1?"":"s"} only partly counted for ${lab}`);
+if(bits.length)notes.push(bits.join("; "))});
+return `<div class="ovq"><div><div class="ovlab">QUALITY</div>${head}</div><div class="ovbars">${rows}</div>${notes.length?`<small class="ovnote">${notes.join("; ")}.</small>`:""}</div>`}
+function ovWeek(ctx){const K=ctx.K||2000,sel=ctx.date||date,log=ctx.log||cp().log;
+const mon=addD(sel,-((new Date(sel+"T12:00:00").getDay()+6)%7));
+const days=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((lab,i)=>{const ds=addD(mon,i),E=log.filter(l=>l.date===ds);
+const d={ds:ds,lab:lab,n:+ds.slice(8,10),logged:E.length>0,k:0,p:0,fi:0,fiKnown:false,fiMiss:0};
+E.forEach(l=>{d.k+=l.k||0;d.p+=l.p||0;if(l.fi==null)d.fiMiss++;else{d.fi+=l.fi;d.fiKnown=true}});return d});
+const logged=days.filter(d=>d.logged),n=logged.length;
+const avgK=n?logged.reduce((a,d)=>a+d.k,0)/n:0;
+const hit=logged.filter(d=>d.p>=(ctx.G?ctx.G.P:0)).length;
+const fiDays=logged.filter(d=>d.fiKnown),avgFi=fiDays.length?fiDays.reduce((a,d)=>a+d.fi,0)/fiDays.length:null;
+const fiMiss=days.reduce((a,d)=>a+d.fiMiss,0);
+const chart=days.map(d=>`<div class="ovday${d.ds===sel?" sel":""}${d.logged?"":" empty"}"><span class="ovkv">${d.logged?r(d.k).toLocaleString("en-GB"):""}</span><div class="ovbarwrap"><div class="ovbar" style="height:${Math.min(100,d.k/K*100)}%"></div></div><span class="ovdl">${d.lab}<b>${d.n}</b></span></div>`).join("");
+const stats=`<div class="mb"><span>Protein days</span><b>${hit}/${n}</b></div><div class="mb"><span>Avg fibre</span><b>${avgFi==null?"—":r1(avgFi)+"g"}</b></div><div class="mb"><span>Days logged</span><b>${n}/7</b></div>`;
+return `<div class="ovw"><div><div class="ovlab">WEEK SO FAR</div><div class="ovbig">${n?r(avgK).toLocaleString("en-GB"):"—"}</div><div class="ovsub">${n?`average kcal over ${n} logged day${n===1?"":"s"} · target ${r(K).toLocaleString("en-GB")}`:"Nothing logged this week yet."}</div></div><div class="ovchart">${chart}</div><div><div class="mbs ovstats">${stats}</div>${fiMiss?`<small class="ovnote">${fiMiss} ${fiMiss===1?"entry has":"entries have"} no fibre data this week, so average fibre may be higher.</small>`:""}</div></div>`}
+const OV_PANELS=[
+{id:"today",label:"Today",html:ctx=>ctx.todayInner},
+{id:"quality",label:"Quality",html:ctx=>ovQuality(ctx)},
+{id:"week",label:"Week so far",html:ctx=>ovWeek(ctx)}];
+const OV_DEF=["today","quality","week"];
+function ovValid(a){if(!Array.isArray(a))return null;const seen=[],known=OV_PANELS.map(p=>p.id);
+a.forEach(id=>{if(known.includes(id)&&!seen.includes(id))seen.push(id)});
+if(!seen.length)return null;if(!seen.includes("today"))seen.unshift("today");return seen}
+function ovSel(){try{return ovValid(JSON.parse(localStorage.getItem("plate_ov_panels")||"null"))||OV_DEF.slice()}catch(e){return OV_DEF.slice()}}
+function ovSelSave(ids){const v=ovValid(ids)||OV_DEF.slice();try{localStorage.setItem("plate_ov_panels",JSON.stringify(v))}catch(e){}if(ovPanel>=v.length)ovPanel=v.length-1;return v}
+function ovCard(ctx){const panels=ovSel().map(id=>OV_PANELS.find(p=>p.id===id));
+if(ovPanel>=panels.length)ovPanel=panels.length-1;if(ovPanel<0)ovPanel=0;
+const dots=panels.length>1?`<div class="ovdots">${panels.map((p,i)=>`<button type="button" class="ovdot${i===ovPanel?" on":""}" aria-label="Show ${p.label} panel"${i===ovPanel?' aria-current="true"':""} onclick="event.stopPropagation();ovGo(${i})"><i></i></button>`).join("")}</div>`:"";
+return `<div class="card ov" onclick="ovCardClick(event)"><div class="ovh"><h3>Nutrition overview</h3><span aria-hidden="true">›</span></div><div class="ovview" ontouchstart="ovTouchStart(event)" ontouchend="ovTouchEnd(event)" ontouchcancel="ovTouchCancel()"><div class="ovtrack" style="transform:translateX(-${ovPanel*100}%)">${panels.map(p=>`<section class="ovpanel" data-ov="${p.id}" aria-label="${p.label}">${p.html(ctx)}</section>`).join("")}</div></div>${dots}</div>`}
+function ovGo(i){const track=document.querySelector(".ovtrack"),n=track?track.children.length:ovSel().length;
+ovPanel=Math.max(0,Math.min(n-1,i));
+if(track)track.style.transform="translateX(-"+ovPanel*100+"%)";
+document.querySelectorAll(".ovdot").forEach((d,j)=>{d.classList.toggle("on",j===ovPanel);if(j===ovPanel)d.setAttribute("aria-current","true");else d.removeAttribute("aria-current")})}
+function ovCardClick(e){if(Date.now()-ovSuppressClick<400)return;openMeal("nutrition")}
+function ovTouchStart(e){if(e.target.closest&&e.target.closest(".tg,.ovdots")){ovTouchX=null;return}
+const t=e.changedTouches&&e.changedTouches[0];if(!t)return;ovTouchX=t.clientX;ovTouchY=t.clientY}
+function ovTouchEnd(e){if(ovTouchX==null)return;const t=e.changedTouches&&e.changedTouches[0];if(!t){ovTouchX=null;return}
+const dx=t.clientX-ovTouchX,dy=t.clientY-ovTouchY;ovTouchX=null;ovTouchY=null;
+if(Math.abs(dx)<36||Math.abs(dx)<=Math.abs(dy))return;
+ovSuppressClick=Date.now();ovGo(ovPanel+(dx<0?1:-1))}
+function ovTouchCancel(){ovTouchX=null;ovTouchY=null}
 function vToday(){const L=S.log.filter(l=>l.date===date),T={k:0,p:0,c:0,f:0};L.forEach(l=>M.forEach(m=>T[m]+=l[m]));
 if(add.open==="quick")return quickScreen(L);
 if(add.open&&(MEALS.includes(add.open)||add.open==="Other"))return mealScreen(add.open,L);
@@ -608,11 +696,12 @@ let acc=0;const segs=parts.map(x=>{const f=x.k/base,o=`<circle cx="60" cy="60" r
 caps=parts.length?cap(0,parts[0].c)+cap(acc,parts[parts.length-1].c):"",
 num=(left?Math.abs(rem):tot),lab=left?(over?"kcal over":"kcal left"):"kcal consumed",
 mb=(l,v,g,c)=>`<div class="mb"><span>${l}</span><div class="bar"><i style="width:${Math.min(100,v/(g||1)*100)}%;background:var(${c})"></i></div><b>${S.left?`${r(Math.abs(g-v))}g ${g>=v?"left":"over"}`:`${r(v)}g / ${r(g)}g`}</b></div>`;
-return `<div class="card ov" onclick="openMeal('nutrition')"><div class="ovh"><h3>Nutrition overview</h3><span aria-hidden="true">›</span></div>
+const todayInner=`
 <div class="gz"><svg viewBox="0 0 120 104" aria-hidden="true"><circle cx="60" cy="60" r="${R}" fill="none" stroke="var(--bd)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${AR} ${CI}" transform="rotate(135 60 60)"/>${segs}${caps}</svg><div class="gz-c"><b class="${left&&over?"over":""}">${r(num).toLocaleString("en-GB")}</b><span>${lab}</span></div>${tg?`<small class="gz-g">of ${r(tg).toLocaleString("en-GB")} goal</small>`:""}</div>
 <div class="lg">${parts.length?parts.map(x=>`<span><i style="background:${x.c}"></i>${x.m} ${r(x.k)}</span>`).join(""):"<span>Nothing logged yet</span>"}</div>
 <div class="mbs">${mb("Carbs",T.c,G.C,"--c")}${mb("Protein",T.p,G.P,"--p")}${mb("Fat",T.f,G.F,"--f")}</div>
-<div class="ovt"><div class="tg"><button class="${S.left?"":"on"}" onclick="event.stopPropagation();setLeft(false)">Consumed</button><button class="${S.left?"on":""}" onclick="event.stopPropagation();setLeft(true)">Remaining</button></div></div></div>`})();
+<div class="ovt"><div class="tg"><button class="${S.left?"":"on"}" onclick="event.stopPropagation();setLeft(false)">Consumed</button><button class="${S.left?"on":""}" onclick="event.stopPropagation();setLeft(true)">Remaining</button></div></div>`;
+return ovCard({L:L,T:T,G:G,K:K,NT:NT,NM:NM,NI:NI,NG:NG,todayInner:todayInner,date:date,log:cp().log})})();
 const oth=L.filter(l=>!MEALS.includes(l.meal));
 return dateCard+calCard+MEALS.map(m=>mealCard(m,L.filter(l=>l.meal===m))).join("")+(oth.length?mealCard("Other",oth):"")}
 function prev(){const it=items().find(i=>i.id===add.id);[["#prev",add.amt],["#prev2",add.amt2]].forEach(([s,a])=>{const e=$(s);if(!e)return;if(!it){e.textContent="";return}const g=gr(it,a),m=mac(it,g);e.textContent=`${entLabel(it,a,add.u)}: ${r(m.k)} kcal, P ${r1(m.p)} C ${r1(m.c)} F ${r1(m.f)}`})}
