@@ -483,6 +483,23 @@ let tab="today",date=today(),add={q:"",meal:autoMeal()},draft={name:"",notes:"",
 const SHOW_OLD_RECIPE_LIST=false;
 let recReturn=null; // where the recipe editor was opened from, for Cancel
 let bk={q:"",f:"all",id:null,msg:"",msgT:"Logged",act:null,ing:null,logAmt:"1",logUnit:"serving"};
+// Swipe-back / browser-back (2026-12-15): detail, editor and meal screens
+// each push a tagged history entry ({plate:"bk"|"rec"|"meal",...}), so the
+// iOS edge-swipe and browser back step through them like the meal screen
+// already did, instead of leaving the detail (or the app). "up" on a detail
+// entry counts the pushed entries between it and the book list, so the
+// "All recipes" button can jump straight to the list even when the detail
+// sits over another pushed screen. Bottom-bar / goTab taps
+// replace a pushed entry with the base entry rather than stacking on it,
+// so back never reopens a screen the user already left by tapping.
+let bkScroll=0; // book-list scroll, restored when back returns to the list
+let recSnap=null; // editor draft as opened, to spot unsaved changes on swipe-back
+let recSaveId=null; // set while a Save is stepping back out of the editor
+function histState(){try{return history.state}catch(e){return null}}
+function histPush(st){try{history.pushState(st,"");return true}catch(e){return false}}
+function histBase(){const st=histState();if(st&&st.plate&&st.plate!=="base")try{history.replaceState({plate:"base"},"")}catch(e){}}
+function bkShowList(){tab="book";bk.id=null;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving";add.open=null;mealPushed=false;render();scrollTo(0,bkScroll)}
+function bkShowDetail(id){tab="book";bk.id=id;bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving";add.open=null;mealPushed=false;render();scrollTo(0,0)}
 const M=["k","p","c","f"],N=["fi","su","fr","sa","sl"];let dq="",fd={};
 const DB=`Whole milk|64|3.4|4.5|3.9
 Semi-skimmed milk|46|3.5|4.7|1.7
@@ -582,7 +599,7 @@ Other:ic('<path d="M8 6.5h11M8 12h11M8 17.5h11"/><circle cx="4.5" cy="6.5" r=".8
 let mealPushed=false;
 const PLUS=[["quick","Quick log",ic('<path d="M13 2.5L5 13.5h6.5l-1 8 8-11H12z"/>')],["food","Add food",ic('<path d="M12 8c-1.6-1.6-6.2-1.4-6.2 4.2 0 3.9 2.5 7.8 4.6 7.8.9 0 1-.5 1.6-.5s.7.5 1.6.5c2.1 0 4.6-3.9 4.6-7.8C18.2 6.6 13.6 6.4 12 8z"/><path d="M12 8c0-2 1.1-3.5 3.2-4.2"/>')],["rec","Add recipe",ic('<path d="M7 14.5a3.8 3.8 0 0 1-.9-7.4A4.6 4.6 0 0 1 12 4a4.6 4.6 0 0 1 5.9 3.1A3.8 3.8 0 0 1 17 14.5V20H7z"/><path d="M7 17.5h10"/>')],["wt","Add weight",ic('<rect x="3.5" y="4" width="17" height="16" rx="3.5"/><path d="M8 9.5a4 4 0 0 1 8 0z"/><path d="M12 9.5l1.8-2"/>')]];
 function plusMenu(){const m=$("#pm");if(!m.hidden){m.hidden=true;return}const hid=NAVD.filter(x=>!NAVSEL.includes(x[0])),bt=a=>`<button class="alt" onclick="plusGo('${a[0]}')">${ic(a[2])}<span>${a[1]}</span></button>`;m.innerHTML=`<div class="pmc" onclick="event.stopPropagation()">${PLUS.map(a=>`<button class="alt" onclick="plusGo('${a[0]}')">${a[2]}<span>${a[1]}</span></button>`).join("")}${hid.length?'<div class="pmd"></div>':""}${hid.map(bt).join("")}</div>`;m.hidden=false}
-function openQuick(){tab="today";add.open="quick";add.meal=autoMeal();add.q="";try{history.pushState({q:1},"");mealPushed=true}catch(e){}render();scrollTo(0,0);setTimeout(()=>{const q=$("#q");if(q)q.focus({preventScroll:true})},0)}
+function openQuick(){const cur=histState(),up=cur&&cur.plate&&cur.plate!=="base"?(cur.up||1)+1:1;tab="today";add.open="quick";add.meal=autoMeal();add.q="";mealPushed=histPush({plate:"meal",m:"quick",up});render();scrollTo(0,0);setTimeout(()=>{const q=$("#q");if(q)q.focus({preventScroll:true})},0)}
 function setQMeal(v){if(!MEALS.includes(v))return;add.meal=v;add.q="";render()}
 function quickScreen(L){const m=add.meal,E=L.filter(l=>l.meal===m),T=mealStats(E),day=mealStats(L),K=S.target||2000,dl=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
 return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</button><div class="mtl"><span class="mi">${PLUS[0][2]}</span><div><b>Quick log</b><small style="margin:0">${dl}</small></div></div></div>
@@ -667,8 +684,8 @@ ${sbox("bkq","Search by name or ingredient&hellip;",bk.q,"bookSearch")}
 function bookSearch(v){bk.q=v;const e=$("#bklist");if(e)e.innerHTML=bkListHTML()}
 function bkFilter(f){bk.f=f;bk.msg="";bk.act=null;render()}
 function bkClear(){bk.q="";bk.f="all";bk.msg="";render();setTimeout(()=>{const q=$("#bkq");if(q)q.focus()},0)}
-function bkOpen(id){bk.id=id;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving";render();scrollTo(0,0)}
-function bkBack(){bk.id=null;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving";render();scrollTo(0,0)}
+function bkOpen(id){bkScroll=scrollY;bk.msg="";histPush({plate:"bk",id,up:1});bkShowDetail(id)}
+function bkBack(){const st=histState();if(st&&st.plate==="bk"){history.go(-(st.up||1));return}bkShowList()}
 function bkEdit(id){bk.ing=null;bk.logAmt="1";bk.logUnit="serving";editRec(id)}
 // Detail icon row: tapping an icon arms it and pops up its labelled button;
 // tapping the same icon again disarms, another icon switches. Pressing the
@@ -691,7 +708,7 @@ function navLoad(){try{const a=JSON.parse(localStorage.getItem("plate_nav")||"nu
 let NAVSEL=navLoad();
 function buildNav(){const L=NAVD.filter(x=>NAVSEL.includes(x[0])),h=Math.ceil(L.length/2),b=x=>`<button data-t="${x[0]}">${ic(x[2])}${x[1]}</button>`;
 $("#nv").innerHTML=L.slice(0,h).map(b).join("")+`<button class="pl" aria-label="Menu" aria-haspopup="true" onclick="plusMenu()"><span>${PLSVG}</span></button>`+L.slice(h).map(b).join("");
-document.querySelectorAll("nav button[data-t]").forEach(b=>b.onclick=()=>{$("#pm").hidden=true;tab=b.dataset.t;if(tab==="book"){bk.id=null;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}add.open=null;mealPushed=false;render();scrollTo(0,tab==="chat"?document.body.scrollHeight:0)});
+document.querySelectorAll("nav button[data-t]").forEach(b=>b.onclick=()=>{$("#pm").hidden=true;histBase();tab=b.dataset.t;if(tab==="book"){bk.id=null;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}add.open=null;mealPushed=false;render();scrollTo(0,tab==="chat"?document.body.scrollHeight:0)});
 document.querySelectorAll("nav button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===tab))}
 function navSave(){try{localStorage.setItem("plate_nav",JSON.stringify(NAVSEL))}catch(e){}buildNav();render()}
 function navTog(id){const i=NAVSEL.indexOf(id);if(i>=0){if(NAVSEL.length<=1)return;NAVSEL.splice(i,1)}else{if(NAVSEL.length>=4)return;NAVSEL.push(id)}NAVSEL=NAVD.map(x=>x[0]).filter(k=>NAVSEL.includes(k));navSave()}
@@ -708,20 +725,64 @@ function edClose(){$("#em").hidden=true;ed=null}
 function edSave(){if(!ed)return;const l=S.log.find(x=>x.id===ed.id);if(!l){edClose();return}const f=edF(),nm=(ed.name||"").trim();if(!nm||f<=0||!ed.date||ed.date>today())return;
 if(ed.n0&&f!==1){const q=r1(+ed.amt),rs=ed.rest.replace(/\((\d+(?:\.\d+)?) g\)/,(a,g)=>`(${r(g*f)} g)`);l.label=(ed.rest==="g"?String(r(+ed.amt)):String(q))+" "+rs;M.concat(N).forEach(x=>{if(l[x]!=null)l[x]=Math.round(l[x]*f*100)/100})}
 l.name=nm;l.meal=ed.meal;l.date=ed.date;edClose();save();render()}
-function goTab(t){if(t==="rec"&&!SHOW_OLD_RECIPE_LIST)t="book";tab=t;if(t==="book"){bk.id=null;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}add.open=null;mealPushed=false;render();scrollTo(0,0)}
+function goTab(t){if(t==="rec"&&!SHOW_OLD_RECIPE_LIST)t="book";histBase();tab=t;if(t==="book"){bk.id=null;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}add.open=null;mealPushed=false;render();scrollTo(0,0)}
 // Open the recipe editor for a new recipe, remembering where Cancel should
 // return to (the book list, a recipe detail, or whichever tab the centre
 // menu was opened from). Save always lands in the book (see addRec).
-function openAddRec(){recReturn={tab:tab,id:tab==="book"?bk.id:null};bk.act=null;bk.msg="";tab="rec";add.open=null;mealPushed=false;render();scrollTo(0,0)}
+function openAddRec(){if(tab==="book"&&!bk.id)bkScroll=scrollY;recReturn={tab:tab,id:tab==="book"?bk.id:null};bk.act=null;bk.msg="";tab="rec";add.open=null;mealPushed=false;recOpenHist();render();scrollTo(0,0)}
+// Push the editor entry (unless the old list is un-hidden, where the editor
+// keeps its old in-place behaviour) and snapshot the draft as opened.
+function recOpenHist(){recSnap=JSON.stringify(draft);if(!SHOW_OLD_RECIPE_LIST)histPush({plate:"rec"})}
+// Changed since opening? Ingredient search boxes only write to the draft on
+// change/blur, so compare those inputs too, or a half-typed ingredient name
+// would be lost without the prompt.
+function recChanged(){if(recSnap===null)return false;if(JSON.stringify(draft)!==recSnap)return true;
+const ins=document.querySelectorAll('input[placeholder="Search ingredient"]');
+return [...ins].some((e,k)=>e.value!==((draft.ings[k]&&draft.ings[k].name)||""))}
 function plusGo(k){closePlus();if(k==="quick"){openQuick();return}if(NAVD.some(x=>x[0]===k)){goTab(k);if(k==="chat")scrollTo(0,document.body.scrollHeight);return}if(k==="food"){fdHarvest();fdUI.form=true;fdUI.detail=null}if(k==="rec")openAddRec();else goTab(k==="food"?"foods":"chart");setTimeout(()=>{const e=k==="food"?$("#fn"):k==="wt"?$("#wk"):$("#app .card input");if(e){e.scrollIntoView({block:"center"});try{e.focus({preventScroll:true})}catch(x){}}},0)}
 function nutScreen(L,T,G,K,NT,NM,nrow,pct){const dl=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"}),sh=(g,m)=>T.k?r(g*m/T.k*100):0;
 return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</button><div class="mtl"><div><b>Nutrition overview</b><small style="margin:0">${dl}</small></div></div></div>
 <div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div class="big">${r(T.k)} <span>of ${K} kcal</span></div><div class="tg"><button class="${S.left?"":"on"}" onclick="setLeft(false)">Consumed</button><button class="${S.left?"on":""}" onclick="setLeft(true)">Remaining</button></div></div><div class="bar"><i style="width:${pct}%"></i></div></div>
 <div class="card"><h3>Macros</h3>${pb("Protein",T.p,G.P,"--p")}${pb("Carbs",T.c,G.C,"--c")}${pb("Fat",T.f,G.F,"--f")}<small style="margin-top:10px">Share of calories: protein ${sh(T.p,4)}%, carbs ${sh(T.c,4)}%, fat ${sh(T.f,9)}%</small></div>
 <div class="card"><h3>Fibre and other nutrients</h3>${nrow}<div class="row" style="margin-top:10px"><div><b>Total sugars</b><small>Includes natural sugars. Free sugars are counted above.</small></div><b>${r1(NT.su)} g</b></div>${L.length&&NM.su?`<small>${NM.su} of ${L.length} entries have no sugars data</small>`:""}</div>`}
-function openMeal(m){add.open=m;if(MEALS.includes(m))add.meal=m;add.q="";try{history.pushState({m},"");mealPushed=true}catch(e){}render();scrollTo(0,0)}
+function openMeal(m){const cur=histState(),up=cur&&cur.plate&&cur.plate!=="base"?(cur.up||1)+1:1;add.open=m;if(MEALS.includes(m))add.meal=m;add.q="";mealPushed=histPush({plate:"meal",m,up});render();scrollTo(0,0)}
 function closeMeal(){if(mealPushed){mealPushed=false;history.back();return}add.open=null;render();scrollTo(0,0)}
-window.addEventListener("popstate",()=>{mealPushed=false;if(add.open){add.open=null;render();scrollTo(0,0)}});
+window.addEventListener("popstate",e=>{
+const st=e.state||{},wasEditor=tab==="rec",wasMeal=!!add.open,wasDetail=tab==="book"&&!!bk.id;
+mealPushed=false;
+// A Save steps back out of the editor first, then lands on the saved
+// recipe's detail: the entry underneath is reused when it is already a
+// detail/meal screen (edit / copy / add-from-detail, so back goes to the
+// list, not the original), otherwise a detail entry is pushed over the
+// base (add from the list or another tab).
+if(recSaveId){const id=recSaveId;recSaveId=null;recSnap=null;
+if(st.plate==="bk"||st.plate==="meal"){try{history.replaceState({plate:"bk",id,up:st.up||1},"")}catch(e){}bk.msg="";bkShowDetail(id);return}
+histPush({plate:"bk",id,up:1});bk.msg="";bkShowDetail(id);return}
+// Leaving the editor by swipe/back is a Cancel, but never silently: if the
+// draft changed since it was opened, ask first (same wording as the
+// duplicate guard) and re-push the editor entry if they stay. An untouched
+// draft, and the explicit Cancel button, discard without asking.
+if(wasEditor&&st.plate!=="rec"){
+if(recChanged()&&!confirm("The recipe editor has unsaved changes. Go back and lose them?")){histPush({plate:"rec"});return}
+draft=blank();recSnap=null;const back=recReturn;recReturn=null;bk.act=null;
+if(st.plate==="bk"){bkShowDetail(st.id);return}
+if(st.plate==="meal"){tab="today";add.open=st.m;if(MEALS.includes(st.m))add.meal=st.m;mealPushed=true;render();scrollTo(0,0);return}
+if(back&&back.tab&&back.tab!=="rec"){tab=back.tab;if(tab==="book"){bk.id=back.id||null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}}
+else{tab="book";bk.id=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}
+add.open=null;render();scrollTo(0,tab==="book"&&!bk.id?bkScroll:0);return}
+if(st.plate==="bk"){bkShowDetail(st.id);return}
+if(st.plate==="rec"){
+// Forward into an editor that was already cancelled/saved (draft cleared,
+// no snapshot) would show a blank editor; bounce back instead.
+if(recSnap===null&&!draftDirty()){history.back();return}
+tab="rec";add.open=null;render();scrollTo(0,0);return}
+if(st.plate==="meal"){tab="today";add.open=st.m;if(MEALS.includes(st.m))add.meal=st.m;mealPushed=true;render();scrollTo(0,0);return}
+// Base entry (or a pre-existing untagged meal entry): close whatever pushed
+// screen was showing. If none was, the user already left it by tapping the
+// bottom bar, so back does nothing rather than reopening anything.
+if(wasMeal){add.open=null;render();scrollTo(0,0);return}
+if(wasDetail){bkShowList();return}
+});
 const msHTML=T=>`<div class="ms"><span><i style="background:var(--p)"></i>P ${r(T.p)} g</span><span><i style="background:var(--c)"></i>C ${r(T.c)} g</span><span><i style="background:var(--f)"></i>F ${r(T.f)} g</span><span><i style="background:var(--ac)"></i>Fibre ${r(T.fi)} g</span></div>`;
 function mealCard(m,E){const T=mealStats(E);
 return `<div class="card meal" onclick="openMeal('${m}')"><div class="mh"><div style="display:flex;align-items:center;gap:12px"><span class="mi">${ICON[m]}</span><div><b>${m}</b><small style="margin:0">${E.length?E.length+(E.length===1?" item":" items"):"Nothing logged"}</small></div></div><div class="mk"><b>${r(T.k)}</b> kcal</div></div>${msHTML(T)}</div>`}
@@ -1206,7 +1267,7 @@ function rmIng(k){draft.ings.splice(k,1);if(!draft.ings.length)draft.ings.push({
 // the food no longer has falls back to its first unit, a missing food keeps
 // its line with no name/unit.
 function recDraft(x){return{id:x.id,name:x.name,notes:x.notes||"",ings:x.ings.map(i=>{const f=S.foods.find(a=>a.id===i.fid),U=f?fUnits(f):[],m=f&&i.u?U.find(y=>y.u.toLowerCase()===i.u.toLowerCase()):null;return{fid:i.fid,g:i.g,name:f?f.name:"",u:f?(m?m.u:(i.u?U[0].u:baseU(f))):"",prep:i.prep||""}}),cooked:x.cooked||"",servings:x.servings||""}}
-function editRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;recReturn={tab:tab,id:tab==="book"?(bk.id||id):null};bk.act=null;bk.msg="";draft=recDraft(x);tab="rec";render();scrollTo(0,0)}
+function editRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;recReturn={tab:tab,id:tab==="book"?(bk.id||id):null};bk.act=null;bk.msg="";draft=recDraft(x);tab="rec";add.open=null;mealPushed=false;recOpenHist();render();scrollTo(0,0)}
 // "<name> copy", numbered ("copy 2", "copy 3", ...) if taken. Duplicating a
 // copy strips its trailing " copy"/" copy N" first, so the next one is the
 // next number rather than "copy copy".
@@ -1218,8 +1279,9 @@ function dupRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;
 if(draftDirty()&&!confirm("The recipe editor has unsaved changes. Duplicate anyway and lose them?"))return;
 recReturn={tab:tab,id:tab==="book"?(bk.id||id):null};
 draft=recDraft(x);delete draft.id;draft.name=dupName(x.name);draft.copiedFrom=x.name;
-bk.act=null;bk.msg="";bk.ing=null;bk.logAmt="1";bk.logUnit="serving";tab="rec";render();scrollTo(0,0)}
-function cancelEdit(){draft=blank();const back=recReturn;recReturn=null;bk.act=null;
+bk.act=null;bk.msg="";bk.ing=null;bk.logAmt="1";bk.logUnit="serving";tab="rec";add.open=null;mealPushed=false;recOpenHist();render();scrollTo(0,0)}
+function cancelEdit(){const st=histState();if(!SHOW_OLD_RECIPE_LIST&&st&&st.plate==="rec"){recSnap=null;history.back();return}
+draft=blank();recSnap=null;const back=recReturn;recReturn=null;bk.act=null;
 if(SHOW_OLD_RECIPE_LIST){render();return}
 if(back&&back.tab&&back.tab!=="rec"){tab=back.tab;if(tab==="book"){bk.id=back.id||null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}}
 else{tab="book";bk.id=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}
@@ -1227,11 +1289,14 @@ add.open=null;mealPushed=false;render();scrollTo(0,0)}
 function addRec(){const bad=draft.ings.find(i=>(i.name||"").trim()&&!i.fid);if(bad){$("#sum").textContent=`“${bad.name}” isn’t in your foods. Add it in the Foods tab first.`;return}
 const ings=draft.ings.filter(i=>i.fid&&+i.g>0).map(i=>{const f=S.foods.find(a=>a.id===i.fid),u=f&&i.u&&i.u!==baseU(f)?i.u:undefined,prep=(i.prep||"").trim();return{fid:i.fid,g:+i.g,...(u?{u}:{}),...(prep?{prep}:{})}});if(!draft.name.trim()||!ings.length){$("#sum").textContent="Add a name and at least one ingredient with an amount.";return}
 const tt=rt({ings});if(tt.miss){$("#sum").textContent="An ingredient uses a unit its food no longer has. Pick the unit again.";return}if(tt.wu&&!(+draft.cooked>0)){$("#sum").textContent="Add a cooked weight in g, because some ingredients have no weight.";return}
-const x={id:draft.id||uid(),name:draft.name.trim(),notes:(draft.notes||"").trim(),ings,cooked:+draft.cooked||0,servings:+draft.servings||1},i=S.recipes.findIndex(a=>a.id===x.id);if(i>=0)S.recipes[i]=x;else S.recipes.push(x);draft=blank();recReturn=null;
+const x={id:draft.id||uid(),name:draft.name.trim(),notes:(draft.notes||"").trim(),ings,cooked:+draft.cooked||0,servings:+draft.servings||1},i=S.recipes.findIndex(a=>a.id===x.id);if(i>=0)S.recipes[i]=x;else S.recipes.push(x);draft=blank();recReturn=null;recSnap=null;
+save();
+const st=histState();
+if(!SHOW_OLD_RECIPE_LIST&&st&&st.plate==="rec"){recSaveId=x.id;history.back();return}
 if(!SHOW_OLD_RECIPE_LIST){tab="book";bk.id=x.id;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}
-save();render();if(!SHOW_OLD_RECIPE_LIST)scrollTo(0,0)}
+render();if(!SHOW_OLD_RECIPE_LIST)scrollTo(0,0)}
 function delRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;S.recipes=S.recipes.filter(a=>a.id!==id);bk.act=null;
-if(tab==="book"){bk.id=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving";bk.msgT="Deleted";bk.msg=`Deleted ${x.name}.`;save();render();scrollTo(0,0);return}
+if(tab==="book"){histBase();bk.id=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving";bk.msgT="Deleted";bk.msg=`Deleted ${x.name}.`;save();render();scrollTo(0,bkScroll);return}
 save();render()}
 // Selectable Charts screen. Metrics live in the CH_METRICS registry: each
 // entry has an id, label, its own ranges + default range, and a
