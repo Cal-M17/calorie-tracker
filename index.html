@@ -211,6 +211,34 @@ button.fddel{color:var(--dn)}
 .fdgrid small{display:block}
 .fdgrid b{font-size:17px;white-space:nowrap}
 .fdgrid b.unk{color:var(--mu);font-weight:600;font-size:13px}
+/* Multi-item plate logging tray */
+.pladd{flex:none;padding:7px 11px;font-size:14px}
+.pladd.on{background:var(--ac);color:var(--on);border-color:var(--ac)}
+button.alt.plon{border-color:var(--ac);color:var(--ac)}
+.pltray{border-top:1px solid var(--bd);margin-top:12px;padding-top:12px}
+.plhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.plhead b{font-size:16px}
+.plhead small{display:inline;margin-left:6px}
+.plclear{padding:6px 10px;font-size:14px}
+.pltog{display:flex;gap:8px;align-items:center;margin:10px 0 2px}
+.pltog input{width:auto}
+.plcols,.plrow2{display:grid;gap:8px;align-items:center}
+.plsolo .plrow2{grid-template-columns:92px minmax(0,140px) 1fr}
+.plalt .plrow2,.plalt .plcols{grid-template-columns:1fr 1fr 104px}
+.plcols{margin-top:8px}
+.plcols small{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plitem{border-top:1px solid var(--bd);padding:10px 0}
+.plname{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.plname b{overflow-wrap:anywhere}
+.plrow2{margin-top:6px}
+.plrow2 select{padding:10px 6px}
+.plnut{text-align:right;font-weight:600;font-size:14px}
+.plalt .plnut{display:block;text-align:left;margin-top:6px}
+.pltot{font-weight:700;margin:10px 0 2px}
+.plmsg{color:var(--ac);font-weight:600;margin-top:10px}
+.plerr{color:var(--dn);font-weight:600;margin:8px 0}
+.pllog{width:100%;margin-top:10px}
+.pladd:focus-visible,.plclear:focus-visible,.pllog:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 </style></head><body><main><div id="pb"></div><div id="banner"></div><div id="app"></div></main>
 <div id="pm" class="pm" hidden onclick="closePlus()"></div>
 <div id="em" class="em" hidden onclick="edClose()"></div>
@@ -407,7 +435,7 @@ if(P){const key=l=>[l.date,l.name,l.label,Math.round(l.k)].join("|"),have=new Se
 (P.weights||[]).forEach(x=>{if(!cp().weights.some(y=>y.date===x.date)){cp().weights.push({date:x.date,kg:+x.kg});w++}});
 if(P.target)S.target=+P.target;if(P.mt)cp().mt=P.mt;if(P.nt)cp().nt=P.nt;if(P.gl)cp().gl=P.gl}
 save();render();$("#bm").textContent=`Imported ${n} entries and ${w} weigh-ins. Foods and recipes were merged by name.`}
-let tab="today",date=today(),add={id:"",u:"",amt:"1",q:"",meal:autoMeal(),alt:false,amt2:"1"},draft={name:"",notes:"",ings:[{fid:"",g:""}],cooked:"",servings:""};
+let tab="today",date=today(),add={q:"",meal:autoMeal()},draft={name:"",notes:"",ings:[{fid:"",g:""}],cooked:"",servings:""};
 let bk={q:"",f:"all",id:null,msg:"",ing:null,logAmt:"1",logUnit:"serving"};
 const M=["k","p","c","f"],N=["fi","su","fr","sa","sl"];let dq="",fd={};
 const DB=`Whole milk|64|3.4|4.5|3.9
@@ -497,12 +525,8 @@ function wkRestore(){const w=document.querySelector(".wk");if(!w)return;w.scroll
 function goDate(d){if(d>today())return;date=d;wkFollow=true;render()}
 function setLeft(v){S.left=v;try{localStorage.setItem("plate_left",v?"1":"0")}catch(e){}render()}
 function entRows(E){return E.map(l=>`<div class="row"><div><b>${esc(l.name)}</b><small>${esc(l.label)}, ${r(l.k)} kcal, P ${r1(l.p)} C ${r1(l.c)} F ${r1(l.f)}</small></div><div style="display:flex;gap:2px;flex:none"><button class="alt" style="padding:6px 10px" onclick="editLog('${l.id}')">Edit</button><button class="x" onclick="delLog('${l.id}')">Delete</button></div></div>`).join("")}
-function addBox(m){const sel=items().find(i=>i.id===add.id);
-return `<div class="addbox"><small style="margin:0 0 8px">Add to ${m.toLowerCase()}</small>`+(sel?`<div class="row" style="border:0;padding:0 0 10px"><div><b>${esc(sel.name)}</b><small>${esc(sel.svt)}</small></div><button class="alt" onclick="pickItem('')">Change</button></div>
-<div class="seg">${sel.units.map((x,k)=>`<button class="${add.u===x.u?"":"alt"}" onclick="setUnit(${k})">${x.u==="serving"?"Servings":esc(x.u)}</button>`).join("")}</div>
-${add.alt?`<small>${esc(cp().name)}</small>`:""}<input id="amt" type="number" inputmode="decimal" value="${add.amt}" oninput="setAmt(this.value)"><div class="prev" id="prev"></div>
-<label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" style="width:auto" ${add.alt?"checked":""} onchange="setAlt(this.checked)">Also log for ${esc(other().name)}</label>${add.alt?`<small>${esc(other().name)}</small><input id="amt2" type="number" inputmode="decimal" value="${add.amt2}" oninput="setAmt2(this.value)"><div class="prev" id="prev2"></div>`:""}<button onclick="logIt()">${add.alt?"Add to both logs":"Add to log"}</button>`
-:`<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${sbox("q","Search foods and recipes",add.q,"qSearch")}</div><button class="alt" style="flex:none" onclick="openScan('today')">Scan barcode</button></div><div id="res"></div>`)+`</div>`}
+function addBox(m){plRestore();if(MEALS.includes(m))add.meal=m;plPrune();if(plate.items.length)plSave();
+return `<div class="addbox"><small style="margin:0 0 8px">Add to ${m.toLowerCase()}</small><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${sbox("q","Search foods and recipes",add.q,"qSearch")}</div><button class="alt" style="flex:none" onclick="openScan('today')">Scan barcode</button></div><div id="res"></div>${plTray(m)}</div>`}
 const ic=p=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const ICON={Breakfast:ic('<path d="M5 11h11v3.5a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14.5V11z"/><path d="M16 12h1.5a2 2 0 0 1 0 4H15.5"/><path d="M8 4v3M11.5 4v3"/>'),
 Lunch:ic('<path d="M3 11h18c0 4.4-3.6 8-9 8s-9-3.6-9-8z"/><path d="M8 7.5c0-1 .8-1.2.8-2.2M12 7.5c0-1 .8-1.2.8-2.2M16 7.5c0-1 .8-1.2.8-2.2"/>'),
@@ -512,8 +536,8 @@ Other:ic('<path d="M8 6.5h11M8 12h11M8 17.5h11"/><circle cx="4.5" cy="6.5" r=".8
 let mealPushed=false;
 const PLUS=[["quick","Quick log",ic('<path d="M13 2.5L5 13.5h6.5l-1 8 8-11H12z"/>')],["food","Add food",ic('<path d="M12 8c-1.6-1.6-6.2-1.4-6.2 4.2 0 3.9 2.5 7.8 4.6 7.8.9 0 1-.5 1.6-.5s.7.5 1.6.5c2.1 0 4.6-3.9 4.6-7.8C18.2 6.6 13.6 6.4 12 8z"/><path d="M12 8c0-2 1.1-3.5 3.2-4.2"/>')],["rec","Add recipe",ic('<path d="M7 14.5a3.8 3.8 0 0 1-.9-7.4A4.6 4.6 0 0 1 12 4a4.6 4.6 0 0 1 5.9 3.1A3.8 3.8 0 0 1 17 14.5V20H7z"/><path d="M7 17.5h10"/>')],["wt","Add weight",ic('<rect x="3.5" y="4" width="17" height="16" rx="3.5"/><path d="M8 9.5a4 4 0 0 1 8 0z"/><path d="M12 9.5l1.8-2"/>')]];
 function plusMenu(){const m=$("#pm");if(!m.hidden){m.hidden=true;return}const hid=NAVD.filter(x=>!NAVSEL.includes(x[0])),bt=a=>`<button class="alt" onclick="plusGo('${a[0]}')">${ic(a[2])}<span>${a[1]}</span></button>`;m.innerHTML=`<div class="pmc" onclick="event.stopPropagation()">${PLUS.map(a=>`<button class="alt" onclick="plusGo('${a[0]}')">${a[2]}<span>${a[1]}</span></button>`).join("")}${hid.length?'<div class="pmd"></div>':""}${hid.map(bt).join("")}</div>`;m.hidden=false}
-function openQuick(){tab="today";add.open="quick";add.meal=autoMeal();add.id="";add.q="";try{history.pushState({q:1},"");mealPushed=true}catch(e){}render();scrollTo(0,0);setTimeout(()=>{const q=$("#q");if(q)q.focus({preventScroll:true})},0)}
-function setQMeal(v){if(!MEALS.includes(v))return;add.meal=v;add.id="";add.q="";render()}
+function openQuick(){tab="today";add.open="quick";add.meal=autoMeal();add.q="";try{history.pushState({q:1},"");mealPushed=true}catch(e){}render();scrollTo(0,0);setTimeout(()=>{const q=$("#q");if(q)q.focus({preventScroll:true})},0)}
+function setQMeal(v){if(!MEALS.includes(v))return;add.meal=v;add.q="";render()}
 function quickScreen(L){const m=add.meal,E=L.filter(l=>l.meal===m),T=mealStats(E),day=mealStats(L),K=S.target||2000,dl=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
 return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</button><div class="mtl"><span class="mi">${PLUS[0][2]}</span><div><b>Quick log</b><small style="margin:0">${dl}</small></div></div></div>
 <div class="card mscr"><select aria-label="Meal" onchange="setQMeal(this.value)">${MEALS.map(x=>`<option${x===m?" selected":""}>${x}</option>`).join("")}</select><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:12px"><div class="big">${r(T.k)} <span>kcal</span></div><small style="margin:0;text-align:right">Day so far ${r(day.k)} of ${K}</small></div><div style="margin-top:10px">${msHTML(T)}</div></div>
@@ -640,7 +664,7 @@ return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</but
 <div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div class="big">${r(T.k)} <span>of ${K} kcal</span></div><div class="tg"><button class="${S.left?"":"on"}" onclick="setLeft(false)">Consumed</button><button class="${S.left?"on":""}" onclick="setLeft(true)">Remaining</button></div></div><div class="bar"><i style="width:${pct}%"></i></div></div>
 <div class="card"><h3>Macros</h3>${pb("Protein",T.p,G.P,"--p")}${pb("Carbs",T.c,G.C,"--c")}${pb("Fat",T.f,G.F,"--f")}<small style="margin-top:10px">Share of calories: protein ${sh(T.p,4)}%, carbs ${sh(T.c,4)}%, fat ${sh(T.f,9)}%</small></div>
 <div class="card"><h3>Fibre and other nutrients</h3>${nrow}<div class="row" style="margin-top:10px"><div><b>Total sugars</b><small>Includes natural sugars. Free sugars are counted above.</small></div><b>${r1(NT.su)} g</b></div>${L.length&&NM.su?`<small>${NM.su} of ${L.length} entries have no sugars data</small>`:""}</div>`}
-function openMeal(m){add.open=m;if(MEALS.includes(m))add.meal=m;add.id="";add.q="";try{history.pushState({m},"");mealPushed=true}catch(e){}render();scrollTo(0,0)}
+function openMeal(m){add.open=m;if(MEALS.includes(m))add.meal=m;add.q="";try{history.pushState({m},"");mealPushed=true}catch(e){}render();scrollTo(0,0)}
 function closeMeal(){if(mealPushed){mealPushed=false;history.back();return}add.open=null;render();scrollTo(0,0)}
 window.addEventListener("popstate",()=>{mealPushed=false;if(add.open){add.open=null;render();scrollTo(0,0)}});
 const msHTML=T=>`<div class="ms"><span><i style="background:var(--p)"></i>P ${r(T.p)} g</span><span><i style="background:var(--c)"></i>C ${r(T.c)} g</span><span><i style="background:var(--f)"></i>F ${r(T.f)} g</span><span><i style="background:var(--ac)"></i>Fibre ${r(T.fi)} g</span></div>`;
@@ -744,15 +768,18 @@ const todayInner=`
 return ovCard({L:L,T:T,G:G,K:K,NT:NT,NM:NM,NI:NI,NG:NG,todayInner:todayInner,date:date,log:cp().log})})();
 const oth=L.filter(l=>!MEALS.includes(l.meal));
 return dateCard+calCard+MEALS.map(m=>mealCard(m,L.filter(l=>l.meal===m))).join("")+(oth.length?mealCard("Other",oth):"")}
-function prev(){const it=items().find(i=>i.id===add.id);[["#prev",add.amt],["#prev2",add.amt2]].forEach(([s,a])=>{const e=$(s);if(!e)return;if(!it){e.textContent="";return}const g=gr(it,a),m=mac(it,g);e.textContent=`${entLabel(it,a,add.u)}: ${r(m.k)} kcal, P ${r1(m.p)} C ${r1(m.c)} F ${r1(m.f)}`})}
-function setProf(id){S.cur=id;add.id="";add.q="";try{localStorage.setItem("plate_cur",id)}catch(e){}render()}
+function setProf(id){S.cur=id;add.q="";try{localStorage.setItem("plate_cur",id)}catch(e){}render()}
 function renameProf(id,v){const p=S.profiles.find(x=>x.id===id);if(p&&v.trim()){p.name=v.trim();save();render()}}
 let lo={q:"",st:"",items:[],msg:""},loT=0;
 function loHTML(q){if(lo.q!==q||!lo.st)return"";if(lo.st==="load")return'<small style="margin:10px 0 6px">Searching Open Food Facts…</small>';if(lo.st==="err")return`<small style="margin:10px 0 6px;color:var(--dn)">${esc(lo.msg)}</small>`;if(!lo.items.length){if(/^\d{8,14}$/.test(q))return`<small style="margin:10px 0 6px">No product found for barcode <b>${esc(q)}</b> in Open Food Facts.</small><div class="seg" style="margin-top:6px"><button class="alt" onclick="openScan('today')">Scan again</button><button class="alt" onclick="scanManual('${q}')">Add it manually</button></div>`;return'<small style="margin:10px 0 6px">Nothing found online either.</small>'}
-return'<small style="margin:10px 0 6px">Open Food Facts. Tap to save it and log it.</small>'+lo.items.map((d,i)=>{const p=d.per100;return`<div class="row" onclick="logOff(${i})" style="cursor:pointer"><div><b>${esc(d.name)}</b><small>Per 100 g: ${r(p.k)} kcal, P ${r1(p.p)} C ${r1(p.c)} F ${r1(p.f)}</small></div></div>`}).join("")+'<small style="margin-top:6px">Community data, so check it against the packet.</small>'}
+return'<small style="margin:10px 0 6px">Open Food Facts. Tap + Plate to save it and add it to your plate.</small>'+lo.items.map((d,i)=>{const p=d.per100;return`<div class="row"><div style="min-width:0"><b>${esc(d.name)}</b><small>Per 100 g: ${r(p.k)} kcal, P ${r1(p.p)} C ${r1(p.c)} F ${r1(p.f)}</small></div><button type="button" class="alt pladd" onclick="logOff(${i})">+ Plate</button></div>`}).join("")+'<small style="margin-top:6px">Community data, so check it against the packet.</small>'}
 function loGo(q){const bc=/^\d{8,14}$/.test(q);if(q.length<(bc?8:3)||lo.q===q)return;lo={q,st:"load",items:[],msg:""};clearTimeout(loT);
 loT=setTimeout(async()=>{try{const x=await fetch("/api/foods?"+(bc?"code=":"q=")+encodeURIComponent(q),{headers:{Authorization:"Bearer "+await token()}}),j=await x.json();if(!x.ok)throw new Error(j.error||"Online search failed");if(lo.q!==q)return;lo={q,st:"ok",items:j.items||[],msg:""}}catch(e){if(lo.q!==q)return;lo={q,st:"err",items:[],msg:e.message}}res()},bc?0:600)}
-function logOff(i){const d=lo.items[i];if(!d)return;const p=d.per100;let f=S.foods.find(x=>x.name.toLowerCase()===d.name.toLowerCase());if(!f){f={id:uid(),name:d.name,k:p.k,p:p.p,c:p.c,f:p.f,fi:p.fi,su:p.su,fr:p.fr??null,sa:p.sa,sl:p.sl,sg:d.sg||0};S.foods.push(f);save()}lo={q:"",st:"",items:[],msg:""};pickItem(f.id)}
+function logOff(i){const d=lo.items[i];if(!d)return;const p=d.per100;let f=S.foods.find(x=>x.name.toLowerCase()===d.name.toLowerCase());if(!f){f={id:uid(),name:d.name,k:p.k,p:p.p,c:p.c,f:p.f,fi:p.fi,su:p.su,fr:p.fr??null,sa:p.sa,sl:p.sl,sg:d.sg||0};S.foods.push(f);save()}
+const bc=/^\d{8,14}$/.test(add.q.trim());lo={q:"",st:"",items:[],msg:""};if(bc)add.q="";plErr="";
+if(plHas(f.id))plMsg=f.name+" is already on your plate.";
+else{const it=plIt(f.id);if(it){const df=plDefault(it);plate.items.push({id:f.id,u:df.u,amt:df.amt,amt2:df.amt});if(!plate.fromDate){plate.fromDate=date;plate.fromProfile=S.cur}plMsg="Added "+f.name+" to your plate."}}
+plSave();render();const t=$("#pltray");if(t&&bc)t.scrollIntoView({block:"nearest"})}
 // Barcode scanning. Native BarcodeDetector when the browser has it; otherwise
 // ZXing (@zxing/library UMD from jsDelivr, the CDN already used for
 // supabase-js), loaded only when a scan starts, never on page load. The
@@ -823,28 +850,142 @@ function scanManual(c){c=String(c||"").replace(/\D/g,"");closeScan();if(/^\d{8,1
 
 function qSearch(v){add.q=v;res()}
 function res(){const e=$("#res");if(!e)return;const q=add.q.trim().toLowerCase(),its=items();
-if(q){const h=its.filter(i=>i.name.toLowerCase().includes(q)).slice(0,8);e.innerHTML=h.map(i=>`<div class="row" onclick="pickItem('${i.id}')" style="cursor:pointer"><div><b>${esc(i.name)}</b><small>${i.t==="Recipes"?"Recipe, ":""}${r(i.pk)} kcal ${i.pl}</small></div></div>`).join("")+(!h.length&&q.length<3?'<div class="empty">No match yet.</div>':"")+loHTML(q);loGo(q);return}
+if(q){const h=its.filter(i=>i.name.toLowerCase().includes(q)).slice(0,8);e.innerHTML=h.map(i=>{const on=plHas(i.id);return`<div class="row"><div style="min-width:0"><b>${esc(i.name)}</b><small>${i.t==="Recipes"?"Recipe, ":""}${r(i.pk)} kcal ${i.pl}</small></div><button type="button" class="alt pladd${on?" on":""}" aria-pressed="${on}" onclick="plToggle('${i.id}')">${on?"On plate":"+ Plate"}</button></div>`}).join("")+(!h.length&&q.length<3?'<div class="empty">No match yet.</div>':"")+loHTML(q);loGo(q);return}
 const pool=S.log.filter(l=>l.meal===add.meal),seen=[],rc=[];[...(pool.length?pool:S.log)].reverse().forEach(l=>{if(rc.length<6&&!seen.includes(l.name)){seen.push(l.name);const it=its.find(i=>i.name===l.name);if(it)rc.push(it)}});
-e.innerHTML=rc.length?`<small style="margin:8px 0 6px">${pool.length?"Recent in "+String(add.meal).toLowerCase():"Recent"}</small><div style="display:flex;flex-wrap:wrap;gap:6px">${rc.map(i=>`<button class="alt" onclick="pickItem('${i.id}')">${esc(i.name)}</button>`).join("")}</div>`:""}
-function pickItem(v){add.id=v;add.q="";const it=items().find(i=>i.id===v);if(it)setMode(it.units[0].u,true);else render();if(v)setTimeout(()=>{const a=$("#amt");if(a){a.focus();a.select()}},0)}
-function setAmt(v){add.amt=v;prev()}
-function setUnit(k){const it=items().find(i=>i.id===add.id);if(it&&it.units[k])setMode(it.units[k].u)}
-function setMode(u,fresh){const it=items().find(i=>i.id===add.id);if(fresh||!it){add.u=u;add.amt=add.amt2=(u==="g"||u==="ml")?String(it?r((it.bs==="s"?it.sgw:it.sg)||100):100):"1"}else{const ou=add.u,na=convAmt(it.units,ou,u,add.amt),na2=convAmt(it.units,ou,u,add.amt2);add.u=u;add.amt=na;add.amt2=na2}render()}
-function logIt(){const it=items().find(i=>i.id===add.id);if(!it)return;
-const mk=(pr,a)=>{const g=gr(it,a);if(g<=0)return 0;pr.log.push({id:uid(),date,meal:add.meal,name:it.name,label:entLabel(it,a,add.u),...mac(it,g)});return 1};
-const n=mk(cp(),add.amt)+(add.alt?mk(other(),add.amt2):0);if(!n)return;add.id="";add.q="";add.u="";add.amt=add.amt2="1";save();render()}
+e.innerHTML=rc.length?`<small style="margin:8px 0 6px">${pool.length?"Recent in "+String(add.meal).toLowerCase():"Recent"}</small><div style="display:flex;flex-wrap:wrap;gap:6px">${rc.map(i=>{const on=plHas(i.id);return`<button class="alt${on?" plon":""}" aria-pressed="${on}" onclick="plToggle('${i.id}')">${esc(i.name)} \u00b7 ${on?"On plate":"+ Plate"}</button>`}).join("")}</div>`:""}
+/* Multi-item "plate" logging, shared by the meal screen and Quick log.
+   Items are piled onto a plate tray under the search, amounts/units are
+   edited per item, and logging writes each item as its own entry (same
+   shape, entLabel() labels and mac() incomplete-data flags as before).
+   The partner amount column only appears behind the "Also log for"
+   toggle, which is off by default and resets off when the plate empties.
+   The draft persists in localStorage (plate_plate_draft) with the meal,
+   date and profile it was last shown for, plus where it was started;
+   meal/date/profile switching retargets the plate rather than clearing
+   it, and the tray always names its target meal and date, with a note
+   when that differs from where the plate was started, so it never logs
+   silently to a different day. Amount inputs update state and the
+   totals via the DOM (plSync), never render(), so they keep focus. */
+let plate={items:[],alt:false,fromDate:"",fromProfile:""},plLoaded=false,plMsg="",plErr="";
+const plIt=id=>items().find(i=>i.id===id);
+const plHas=id=>plate.items.some(x=>x.id===id);
+/* Default amount: the item's first unit at 1 (recipe 1 serving; a food's
+   own measure or serving where it has one), or its serving weight in
+   g/ml, else 100 g/ml. The same rule the old single-item flow used. */
+function plDefault(it){const u=it.units[0].u;return{u,amt:(u==="g"||u==="ml")?String(r((it.bs==="s"?it.sgw:it.sg)||100)):"1"}}
+function plSave(){try{if(!plate.items.length){localStorage.removeItem("plate_plate_draft");return}
+localStorage.setItem("plate_plate_draft",JSON.stringify({meal:add.meal,date,profile:S.cur,fromDate:plate.fromDate||date,fromProfile:plate.fromProfile||S.cur,alt:!!plate.alt,items:plate.items}))}catch(e){}}
+/* Restore once per page load, the first time the add box is shown after
+   profiles/foods are in. Stale item ids are dropped, a unit the item no
+   longer has resets that item to its default, duplicates keep the first. */
+function plRestore(){if(plLoaded||!S.profiles.length)return;plLoaded=true;let d=null;
+try{d=JSON.parse(localStorage.getItem("plate_plate_draft")||"null")}catch(e){}
+if(!d||!Array.isArray(d.items)||!d.items.length)return;
+const its=items(),kept=[],seen=new Set();
+d.items.forEach(x=>{const it=x&&its.find(i=>i.id===x.id);if(!it||seen.has(it.id))return;seen.add(it.id);
+const u=it.units.find(y=>y.u===x.u);
+if(u)kept.push({id:it.id,u:u.u,amt:String(x.amt??""),amt2:String(x.amt2??x.amt??"")});
+else{const df=plDefault(it);kept.push({id:it.id,u:df.u,amt:df.amt,amt2:df.amt})}});
+if(!kept.length){try{localStorage.removeItem("plate_plate_draft")}catch(e){}
+plMsg="Your saved plate had items that are no longer in your foods or recipes, so it was cleared.";return}
+plate={items:kept,alt:!!d.alt&&S.profiles.length>1,fromDate:d.fromDate||d.date||"",fromProfile:d.fromProfile||d.profile||""}}
+/* Drop items deleted (or made unloggable) since they were added. */
+function plPrune(){if(!plate.items.length)return;const its=items(),n=plate.items.length;
+plate.items=plate.items.filter(x=>its.some(i=>i.id===x.id));
+if(plate.items.length===n)return;
+if(!plate.items.length){plate.alt=false;plate.fromDate="";plate.fromProfile="";plMsg="Items on your plate are no longer in your foods or recipes, so the plate was cleared."}
+else plMsg="An item on your plate is no longer in your foods or recipes, so it was removed.";
+plSave()}
+const plMac=(x,key)=>{const it=plIt(x.id);return it?mac(it,(+x[key]||0)*uf(it,x.u)):null};
+/* Unknown fibre is never counted as 0: it is left out of the sum and the
+   total is marked incomplete (or unknown when nothing has fibre data). */
+function plTotals(key){const T={k:0,p:0,c:0,f:0,fi:0,fiMiss:0,fiPart:0};
+plate.items.forEach(x=>{const m=plMac(x,key);if(!m)return;T.k+=m.k;T.p+=m.p;T.c+=m.c;T.f+=m.f;
+if(m.fi==null)T.fiMiss++;else{T.fi+=m.fi;if(m.inc&&m.inc.fi)T.fiPart++}});return T}
+function plTotTxt(key,label){const T=plTotals(key);
+const fib=T.fiMiss&&T.fiMiss===plate.items.length?"fibre unknown":"fibre "+r1(T.fi)+" g"+(T.fiMiss||T.fiPart?" (incomplete)":"");
+return label+": "+r(T.k)+" kcal \u00b7 P "+r1(T.p)+" g \u00b7 C "+r1(T.c)+" g \u00b7 F "+r1(T.f)+" g \u00b7 "+fib}
+function plFibNote(){const T=plTotals("amt"),bits=[];
+if(T.fiMiss&&T.fiMiss<plate.items.length)bits.push(T.fiMiss+(T.fiMiss===1?" item has":" items have")+" no fibre data");
+if(T.fiPart)bits.push(T.fiPart+(T.fiPart===1?" recipe is":" recipes are")+" only partly counted for fibre");
+return bits.length?"Fibre may be higher: "+bits.join("; ")+".":""}
+function plRowTxt(x){const m=plMac(x,"amt");if(!m)return"";
+let t=r(m.k)+" kcal \u00b7 P "+r1(m.p)+" g";
+if(plate.alt){const m2=plMac(x,"amt2");t=cp().name+" "+t+" \u00b7 "+other().name+" "+r(m2?m2.k:0)+" kcal"}
+return t}
+/* DOM-only refresh of row nutrition and totals; safe while typing. */
+function plSync(){plate.items.forEach((x,k)=>{const e=document.getElementById("plnut-"+k);if(e)e.textContent=plRowTxt(x)});
+const t=$("#pltot");if(t)t.textContent=plTotTxt("amt",plate.alt?cp().name:"Plate total");
+const t2=$("#pltot2");if(t2)t2.textContent=plTotTxt("amt2",other().name)}
+const plDateLab=ds=>new Date(ds+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+function plTray(m){if(!plate.items.length)return plMsg?`<small class="plmsg" id="plmsg">${esc(plMsg)}</small>`:"";
+const alt=plate.alt&&S.profiles.length>1,oth=other(),notes=[];
+if(plate.fromDate&&plate.fromDate!==date)notes.push("This plate was started for "+plDateLab(plate.fromDate)+". It will log to "+plDateLab(date)+" \u2014 change the date on the Log screen first if that is not what you want.");
+if(plate.fromProfile&&plate.fromProfile!==S.cur){const fp=S.profiles.find(p=>p.id===plate.fromProfile);
+notes.push("This plate was started under "+(fp?fp.name:"another profile")+". Amounts will log for "+cp().name+(alt?" and "+oth.name:"")+".")}
+const rows=plate.items.map((x,k)=>{const it=plIt(x.id);if(!it)return"";
+const sel=`<select aria-label="Unit for ${esc(it.name)}" onchange="plUnit(${k},this.selectedIndex)">${it.units.map(y=>`<option${y.u===x.u?" selected":""}>${esc(y.u)}</option>`).join("")}</select>`;
+const amt=`<input id="plamt-${k}" type="number" inputmode="decimal" step="any" min="0" value="${esc(x.amt)}" oninput="plAmt(${k},'amt',this.value)" aria-label="Amount of ${esc(it.name)}${alt?" for "+esc(cp().name):""}">`;
+const amt2=alt?`<input id="plamt2-${k}" type="number" inputmode="decimal" step="any" min="0" value="${esc(x.amt2)}" oninput="plAmt(${k},'amt2',this.value)" aria-label="Amount of ${esc(it.name)} for ${esc(oth.name)}">`:"";
+return `<div class="plitem"><div class="plname"><b>${esc(it.name)}</b><button type="button" class="x" aria-label="Remove ${esc(it.name)} from plate" onclick="plRemove(${k})">\u00d7</button></div><div class="plrow2">${amt}${amt2}${sel}${alt?"":`<div class="plnut" id="plnut-${k}">${esc(plRowTxt(x))}</div>`}</div>${alt?`<small class="plnut" id="plnut-${k}">${esc(plRowTxt(x))}</small>`:""}</div>`}).join("");
+const fib=plFibNote();
+const logLab=(alt?"Log plate to both logs":"Log plate to "+m)+(date===today()?"":" \u00b7 "+plDateLab(date));
+return `<div class="pltray ${alt?"plalt":"plsolo"}" id="pltray"><div class="plhead"><div><b>Your plate</b><small>${plate.items.length} item${plate.items.length===1?"":"s"}</small></div><button type="button" class="alt plclear" onclick="plClear()">Clear plate</button></div>
+<small style="margin-top:4px">For ${esc(m)} \u00b7 ${plDateLab(date)}</small>${notes.map(n=>`<small style="margin-top:6px">${esc(n)}</small>`).join("")}${plMsg?`<small class="plmsg" id="plmsg">${esc(plMsg)}</small>`:""}
+${S.profiles.length>1?`<label class="pltog"><input type="checkbox" ${alt?"checked":""} onchange="plAlt(this.checked)">Also log for ${esc(oth.name)}</label>`:""}
+${alt?`<div class="plcols"><small>${esc(cp().name)}</small><small>${esc(oth.name)}</small><small>Unit</small></div>`:""}${rows}
+<div class="pltot" id="pltot">${esc(plTotTxt("amt",alt?cp().name:"Plate total"))}</div>${alt?`<div class="pltot" id="pltot2">${esc(plTotTxt("amt2",oth.name))}</div>`:""}${fib?`<small>${esc(fib)}</small>`:""}
+<small class="plerr" id="plerr"${plErr?"":' style="display:none"'}>${esc(plErr)}</small>
+<button type="button" class="pllog" onclick="plLog()">${esc(logLab)}</button></div>`}
+function plEmptyReset(){if(plate.items.length)return;plate.alt=false;plate.fromDate="";plate.fromProfile=""}
+function plToggle(id){const it=plIt(id);if(!it)return;plMsg="";plErr="";
+if(plHas(id))plate.items=plate.items.filter(x=>x.id!==id);
+else{const d=plDefault(it);plate.items.push({id,u:d.u,amt:d.amt,amt2:d.amt});
+if(!plate.fromDate){plate.fromDate=date;plate.fromProfile=S.cur}}
+plEmptyReset();plSave();render();
+if(add.q)setTimeout(()=>{const q=$("#q");if(q){q.focus({preventScroll:true});
+try{q.setSelectionRange(q.value.length,q.value.length)}catch(e){}}},0)}
+function plRemove(k){plate.items.splice(k,1);plMsg="";plErr="";plEmptyReset();plSave();render()}
+function plClear(){plate={items:[],alt:false,fromDate:"",fromProfile:""};plMsg="";plErr="";plSave();render()}
+/* Switching the partner column on starts their amounts equal to yours;
+   after that each amount edits independently. One shared unit per item. */
+function plAlt(v){plate.alt=!!v;if(plate.alt)plate.items.forEach(x=>x.amt2=x.amt);plErr="";plSave();render()}
+function plAmt(k,key,v){const x=plate.items[k];if(!x)return;x[key]=v;plMsg="";
+if(plErr){plErr="";const e=$("#plerr");if(e)e.style.display="none"}
+plSave();plSync()}
+/* Unit switch converts both amounts so the weight stays the same, as
+   setIngU() does in the recipe editor; inputs are patched in the DOM. */
+function plUnit(k,idx){const x=plate.items[k],it=x&&plIt(x.id);if(!it||!it.units[idx])return;
+const nu=it.units[idx].u;if(nu===x.u)return;
+x.amt=convAmt(it.units,x.u,nu,x.amt);x.amt2=convAmt(it.units,x.u,nu,x.amt2);x.u=nu;plMsg="";
+const a=document.getElementById("plamt-"+k);if(a)a.value=x.amt;
+const b=document.getElementById("plamt2-"+k);if(b)b.value=x.amt2;
+plSave();plSync()}
+/* Zero/blank amounts block the whole log with a message naming the item
+   and profile; nothing is written and the plate is kept. A successful
+   log writes each item as its own entry, one save() for the batch. */
+function plLog(){if(!plate.items.length)return;
+const alt=plate.alt&&S.profiles.length>1,bad=[];
+plate.items.forEach(x=>{const it=plIt(x.id);if(!it)return;
+if(!(+x.amt>0))bad.push(it.name+" for "+cp().name);
+if(alt&&!(+x.amt2>0))bad.push(it.name+" for "+other().name)});
+if(bad.length){plErr="Enter an amount above 0 for "+bad.join(", ")+", or remove it from the plate. Nothing was logged.";
+const e=$("#plerr");if(e){e.textContent=plErr;e.style.display=""}return}
+const n=plate.items.length,meal=add.meal,dl=date===today()?"":" on "+plDateLab(date);
+plate.items.forEach(x=>{const it=plIt(x.id);if(!it)return;
+const mk=(pr,a)=>pr.log.push({id:uid(),date,meal,name:it.name,label:entLabel(it,a,x.u),...mac(it,(+a)*uf(it,x.u))});
+mk(cp(),x.amt);if(alt)mk(other(),x.amt2)});
+plMsg="Logged "+n+" item"+(n===1?"":"s")+" to "+meal+dl+" for "+cp().name+(alt?" and "+other().name:"")+".";
+plate={items:[],alt:false,fromDate:"",fromProfile:""};plErr="";plSave();save();render()}
 const MEALS=["Breakfast","Lunch","Dinner","Snacks"];
 function autoMeal(){const h=new Date().getHours();return h<11?"Breakfast":h<15?"Lunch":h<21?"Dinner":"Snacks"}
 const other=()=>S.profiles.find(p=>p.id!==cp().id)||cp();
 const uf=(it,u)=>{const x=(it.units||[]).find(y=>y.u===u);return x?x.f:1};
-const gr=(it,a)=>(+a||0)*uf(it,add.u);
 function entLabel(it,a,u){const x=+a||0,b=x*uf(it,u),gm=it.bs==="s"?(it.sgw>0?b*it.sgw:0):it.bs==="ml"?0:b;if(u==="g")return `${r(x)} g`;const t=u==="serving"?`${r1(x)} serving${x===1?"":"s"}`:`${r1(x)} ${u}`;return gm>0&&u!=="ml"?`${t} (${r(gm)} g)`:t}
 function shiftDay(n){setDate(addD(date,n))}
 function goToday(){date=today();wkOff=0;wkFollow=true;render()}
 function toggleLeft(){S.left=!S.left;try{localStorage.setItem("plate_left",S.left?"1":"0")}catch(e){}render()}
 function setMeal(m){add.meal=m;render()}
-function setAlt(v){add.alt=v;add.amt2=add.amt;render()}
-function setAmt2(v){add.amt2=v;prev()}
 function entHTML(L){if(!L.length)return '<div class="empty">Nothing logged for this day yet.</div>';
 const gs=[...MEALS,"Other"].map(m=>[m,L.filter(l=>(MEALS.includes(l.meal)?l.meal:"Other")===m)]).filter(g=>g[1].length);
 return gs.map(([m,e])=>`<p style="margin:12px 0 0"><b>${m}</b> <small style="display:inline">${r(e.reduce((a,l)=>a+l.k,0))} kcal, ${r(e.reduce((a,l)=>a+l.p,0))} g protein</small></p>`+e.map(l=>`<div class="row"><div><b>${esc(l.name)}</b><small>${esc(l.label)}, ${r(l.k)} kcal, P ${r1(l.p)} C ${r1(l.c)} F ${r1(l.f)}</small></div><button class="x" onclick="delLog('${l.id}')">Delete</button></div>`).join("")).join("")}
@@ -1080,7 +1221,7 @@ function vMore(){return `<h2>Settings</h2><div class="card"><h3>Account</h3><sma
 <div class="card"><h3>Backup</h3><small style="margin-bottom:8px">Your data is saved to your account. Export a copy now and then as a backup. To bring in an older backup, paste it here and choose which profile in the file is yours.</small><textarea id="bk" rows="5" placeholder="Export fills this box. Paste a backup here to import."></textarea>
 <small style="margin-top:10px">Import from file profile</small><select id="ip"><option value="0">First profile</option><option value="1">Second profile</option></select><div class="seg" style="margin-top:10px"><button onclick="exp()">Export</button><button class="alt" onclick="importLegacy()">Import</button></div><small id="bm"></small></div>`}
 function exp(){const b=$("#bk");b.value=JSON.stringify(S);b.select();try{navigator.clipboard.writeText(b.value);$("#bm").textContent="Exported and copied."}catch(e){$("#bm").textContent="Exported. Copy the text above."}}
-function render(){$("#pb").innerHTML=`<select aria-label="Profile" onchange="setProf(this.value)">${S.profiles.map(p=>`<option value="${p.id}"${p.id===S.cur?" selected":""}>${esc(p.name)}</option>`).join("")}</select><small id="sync">${syncTxt}</small>`;$("#app").innerHTML={today:vToday,foods:vFoods,rec:vRec,chart:vChart,chat:vChat,more:vMore,book:vBook}[tab]();document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));prev();sum();res();wkRestore();if(tab==="foods"){dsearch(dq);offShow();fdRailSync()}}
+function render(){$("#pb").innerHTML=`<select aria-label="Profile" onchange="setProf(this.value)">${S.profiles.map(p=>`<option value="${p.id}"${p.id===S.cur?" selected":""}>${esc(p.name)}</option>`).join("")}</select><small id="sync">${syncTxt}</small>`;$("#app").innerHTML={today:vToday,foods:vFoods,rec:vRec,chart:vChart,chat:vChat,more:vMore,book:vBook}[tab]();document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));plSync();sum();res();wkRestore();if(tab==="foods"){dsearch(dq);offShow();fdRailSync()}}
 buildNav();
 boot();
 </script></body></html>
