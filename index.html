@@ -239,6 +239,20 @@ button.alt.plon{border-color:var(--ac);color:var(--ac)}
 .plerr{color:var(--dn);font-weight:600;margin:8px 0}
 .pllog{width:100%;margin-top:10px}
 .pladd:focus-visible,.plclear:focus-visible,.pllog:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+/* Selectable Charts screen */
+.chchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:1px 0 2px;margin-bottom:12px}
+.chchips::-webkit-scrollbar{display:none}
+.chchips button{flex:none;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:999px;padding:8px 16px;font-size:15px;font-weight:600;white-space:nowrap}
+.chchips button.on{background:var(--ac);color:var(--on);border-color:var(--ac)}
+.chrange{margin-bottom:8px}
+.chrange button{padding:9px 4px;font-size:14px;white-space:nowrap}
+.chchips button:focus-visible,.chrange button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.chsub{margin:4px 0 10px}
+.chstats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;border-top:1px solid var(--bd);margin-top:12px;padding-top:12px;text-align:center}
+.chstats span{color:var(--mu);font-size:13px;display:flex;align-items:flex-start;justify-content:center;min-height:2.5em}
+.chstats b{display:block;font-size:19px;margin-top:3px;white-space:nowrap}
+.chnote{margin-top:8px}
+.chproj{margin-top:10px;color:var(--tx);font-weight:600}
 </style></head><body><main><div id="pb"></div><div id="banner"></div><div id="app"></div></main>
 <div id="pm" class="pm" hidden onclick="closePlus()"></div>
 <div id="em" class="em" hidden onclick="edClose()"></div>
@@ -1148,31 +1162,180 @@ const ings=draft.ings.filter(i=>i.fid&&+i.g>0).map(i=>{const f=S.foods.find(a=>a
 const tt=rt({ings});if(tt.miss){$("#sum").textContent="An ingredient uses a unit its food no longer has. Pick the unit again.";return}if(tt.wu&&!(+draft.cooked>0)){$("#sum").textContent="Add a cooked weight in g, because some ingredients have no weight.";return}
 const x={id:draft.id||uid(),name:draft.name.trim(),notes:(draft.notes||"").trim(),ings,cooked:+draft.cooked||0,servings:+draft.servings||1},i=S.recipes.findIndex(a=>a.id===x.id);if(i>=0)S.recipes[i]=x;else S.recipes.push(x);draft=blank();save();render()}
 function delRec(id){S.recipes=S.recipes.filter(x=>x.id!==id);save();render()}
-function vWeight(){const A=[...S.weights].sort((a,b)=>a.date.localeCompare(b.date));let e=null;const TR=A.map(w=>{e=e===null?w.kg:e+(w.kg-e)*.2;return{...w,t:e}});
-const c=new Date(today()+"T12:00:00");c.setDate(c.getDate()-days+1);const cs=c.toISOString().slice(0,10),t0=c.getTime(),P=TR.filter(w=>w.date>=cs),last=TR[TR.length-1],fd=d=>new Date(d+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
-let svg='<small style="margin-top:6px">Log at least two weigh-ins in this range to see a chart.</small>';
-if(P.length>=2){const vs=P.flatMap(p=>[p.kg,p.t]),lo=Math.min(...vs),hi=Math.max(...vs),sp=(hi-lo)||1,X=d=>10+(new Date(d+"T12:00:00").getTime()-t0)/864e5/((days-1)||1)*300,Y=v=>8+(1-(v-lo)/sp)*100;
-svg=`<svg viewBox="0 0 320 120" width="100%" role="img" aria-label="Weight over time">`+P.map(p=>`<circle cx="${X(p.date)}" cy="${Y(p.kg)}" r="2.5" fill="var(--mu)"/>`).join("")+`<polyline fill="none" stroke="var(--ac)" stroke-width="2.5" points="${P.map(p=>X(p.date)+","+Y(p.t)).join(" ")}"/></svg><small>Dots are daily weigh-ins and the line is your trend, which smooths out daily ups and downs. Range ${r1(lo)} to ${r1(hi)} kg.</small>`}
+// Selectable Charts screen. Metrics live in the CH_METRICS registry: each
+// entry has an id, label, its own ranges + default range, and a render(range)
+// returning the headline, chart, stats and notes for the chart card. Bar
+// metrics are built with chBar(cfg), so a future metric (free sugars,
+// saturates, salt) is one registry entry: key, target, unit, colours and
+// stats. Set cfg.miss for nutrients that can be unknown on an entry (fi, fr,
+// sa, sl): days with missing/incomplete data are hatched and flagged, never
+// silently counted as zero. The selected metric and each metric's range
+// persist per device in localStorage plate_chart (like plate_ov_panels).
+const chFD=s=>new Date(s+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+const chSD=s=>new Date(s+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+const chTrim=v=>String(r1(v));
+const chSigned=v=>(v>0?"+":v<0?"−":"")+chTrim(Math.abs(v));
+// Per-day aggregates for the given dates (oldest first). known/miss/part
+// count, per nutrient in N, entries with data / with no data (null) / whose
+// data is only partly counted (inc flag from a recipe).
+function chDays(dates){const D=dates.map(s=>{const d={s,n:0,k:0,p:0,c:0,f:0,known:{},miss:{},part:{}};N.forEach(n=>{d[n]=0;d.known[n]=0;d.miss[n]=0;d.part[n]=0});return d});
+const by={};D.forEach(d=>by[d.s]=d);
+(S.log||[]).forEach(l=>{const d=by[l.date];if(!d)return;d.n++;M.forEach(m=>d[m]+=l[m]||0);
+N.forEach(n=>{if(l[n]==null)d.miss[n]++;else{d[n]+=l[n];d.known[n]++;if(l.inc&&l.inc[n])d.part[n]++}})});
+return D}
+const chRangeDays=n=>{const B=today(),a=[];for(let i=n-1;i>=0;i--)a.push(addD(B,-i));return chDays(a)};
+const chOne=s=>chDays([s])[0];
+const chStats=rows=>`<div class="chstats">${rows.map(x=>`<div><span>${x[0]}</span><b>${x[1]}</b></div>`).join("")}</div>`;
+const chHead=(big,sub)=>`<div class="big">${big}</div><small class="chsub">${sub}</small>`;
+// Generic per-day bar chart vs a dashed target line.
+function chBar(cfg){return range=>{
+const D=chRangeDays(range),logged=D.filter(d=>d.n),target=cfg.target();
+const known=cfg.miss?logged.filter(d=>d.known[cfg.key]>0):logged;
+const avg=known.length?known.reduce((a,d)=>a+d[cfg.key],0)/known.length:null;
+const yest=chOne(addD(today(),-1));
+const ctx={D,logged,known,target,range,avg,yest};
+const W=320,H=150,plotH=116,baseY=128,bw=W/range;
+const mx=Math.max(target>0?target*1.15:0,...D.map(d=>d.n?d[cfg.key]:0),1);
+const ty=target>0?baseY-target/mx*plotH:null;
+const bars=D.map((d,i)=>{const v=d[cfg.key],cx=i*bw+bw/2;
+const missDay=cfg.miss&&d.n>0&&d.known[cfg.key]===0;
+const incomplete=cfg.miss&&d.n>0&&(d.miss[cfg.key]>0||d.part[cfg.key]>0);
+const h=!d.n?2:missDay?12:Math.max(2,v/mx*plotH);
+const fill=!d.n?"var(--bd)":missDay?"url(#chHatch)":cfg.colour(v,target,d);
+const lab=range<=7?new Date(d.s+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short"}).slice(0,2):(range<=14||i%5===0||i===range-1?+d.s.slice(8,10):"");
+const ttl=`${chSD(d.s)}: ${!d.n?"nothing logged":missDay?"logged, no data":chTrim(v)+" "+cfg.unit+(incomplete?" known, incomplete data":"")}`;
+return `<rect class="chbar" data-date="${d.s}" x="${(i*bw+bw*.15).toFixed(1)}" y="${(baseY-h).toFixed(1)}" width="${(bw*.7).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${fill}"${missDay?' stroke="var(--mu)" stroke-dasharray="3 2"':""}><title>${ttl}</title></rect>`
++(incomplete&&!missDay?`<rect class="chhatch" data-date="${d.s}" x="${(i*bw+bw*.15).toFixed(1)}" y="${(baseY-h).toFixed(1)}" width="${(bw*.7).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="url(#chHatch)"/>`:"")
++(missDay?`<text x="${cx}" y="${baseY-16}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--mu)">?</text>`:"")
++(lab!==""?`<text x="${cx}" y="${H-4}" text-anchor="middle" font-size="9" fill="var(--mu)">${lab}</text>`:"")}).join("");
+const svg=logged.length?`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${cfg.aria}"><defs><pattern id="chHatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="color-mix(in srgb,var(--ac) 18%,var(--card))"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--ac)" stroke-width="2"/></pattern></defs>${bars}<line x1="0" x2="${W}" y1="${baseY}" y2="${baseY}" stroke="var(--bd)"/>${ty!==null?`<line x1="0" x2="${W}" y1="${ty.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="var(--mu)" stroke-dasharray="4 3"/><text x="${W-2}" y="${(ty-4).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--mu)" stroke="var(--card)" stroke-width="3" style="paint-order:stroke">${cfg.targetLabel(target)}</text>`:""}</svg>`
+:`<div class="empty">Log some meals and your chart will appear here.</div>`;
+const head=avg===null?chHead("—",cfg.emptySub(ctx))
+:chHead(`${cfg.dec?chTrim(avg):r(avg).toLocaleString("en-GB")} <span>${cfg.unit}</span>`,cfg.headlineSub(ctx));
+return head+svg+chStats(cfg.stats(ctx))+(cfg.note(ctx)?`<small class="chnote">${cfg.note(ctx)}</small>`:"")}}
+const chYest=(ctx,fmt)=>ctx.yest.n?fmt(ctx.yest):"—";
+// Weight: scale dots + EMA trend + goal line. The trend keeps the old
+// alpha 0.2 smoothing for daily weigh-ins, but the alpha grows with the gap
+// since the previous weigh-in (1-0.8^gapDays): with sparse weigh-ins a fixed
+// 0.2 per weigh-in leaves the trend months behind the scale, whereas after a
+// long gap the old trend is stale and the new weigh-in should mostly count.
+// Computed over all weigh-ins so the trend at the start of a range already
+// reflects earlier history. Sparse history still charts: 1 weigh-in in range
+// shows its dot with a message, and All shows everything.
+function chWeight(range){
+const A=[...(S.weights||[])].sort((a,b)=>a.date.localeCompare(b.date));
+let e=null,pd=null;const TR=A.map(w=>{const gap=pd===null?1:Math.max(1,Math.round((new Date(w.date+"T12:00:00")-new Date(pd+"T12:00:00"))/864e5));
+e=e===null?w.kg:e+(w.kg-e)*(1-Math.pow(.8,gap));pd=w.date;return{...w,t:e}});
+const last=TR[TR.length-1],gl=cp().gl||{},gw=+gl.gw||0,ht=+gl.ht||0;
+if(!last)return chHead("—","No weigh-ins yet.")+`<div class="empty">Add your first weigh-in below and your trend will appear here.</div>`;
+const start=range?addD(today(),-(range-1)):TR[0].date;
+const P=TR.filter(w=>w.date>=start);
+const head=chHead(`${chTrim(last.t)} <span>kg trend</span>`,`Latest scale weight ${chTrim(last.kg)} kg on ${chFD(last.date)}${range?` · last ${range} days`:" · all time"}`);
+let svg="",msg="";
+if(P.length){
+const W=320,H=176,L=36,Rr=8,T=12,B=24,iw=W-L-Rr,ih=H-T-B;
+let t0=new Date(start+"T12:00:00").getTime(),t1=new Date(today()+"T12:00:00").getTime();
+if(t1-t0<7*864e5){const mid=(t0+t1)/2;t0=mid-3.5*864e5;t1=mid+3.5*864e5}
+const vs=P.flatMap(p=>[p.kg,p.t]);if(gw)vs.push(gw);
+let lo=Math.min(...vs),hi=Math.max(...vs);const pad=Math.max(.4,(hi-lo)*.15);lo-=pad;hi+=pad;
+if(hi-lo<1){const mid=(lo+hi)/2;lo=mid-.5;hi=mid+.5}
+const X=s=>L+(new Date(s+"T12:00:00").getTime()-t0)/(t1-t0)*iw;
+const Y=v=>T+(1-(v-lo)/(hi-lo))*ih;
+const step=[.5,1,2,2.5,5,10,20].find(x=>(hi-lo)/x<=5)||20;
+let grid="";for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)grid+=`<line x1="${L}" x2="${W-Rr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--bd)"/><text x="${L-5}" y="${(Y(v)+3).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--mu)">${chTrim(v)}</text>`;
+const spanD=(t1-t0)/864e5;let xlab="";
+for(let i=0;i<5;i++){const t=t0+(t1-t0)*i/4,s=new Date(t).toISOString().slice(0,10);
+const lab=new Date(s+"T12:00:00").toLocaleDateString("en-GB",spanD>270?{day:"numeric",month:"short",year:"2-digit"}:{day:"numeric",month:"short"});
+xlab+=`<text x="${(L+iw*i/4).toFixed(1)}" y="${H-6}" text-anchor="${i===0?"start":i===4?"end":"middle"}" font-size="9" fill="var(--mu)">${lab}</text>`}
+svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Weight over time">${grid}${xlab}`
++(gw?`<line class="chgoal" x1="${L}" x2="${W-Rr}" y1="${Y(gw).toFixed(1)}" y2="${Y(gw).toFixed(1)}" stroke="var(--f)" stroke-dasharray="5 3"/><text x="${W-Rr}" y="${(Y(gw)-4).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--mu)" stroke="var(--card)" stroke-width="3" style="paint-order:stroke">Goal ${chTrim(gw)} kg</text>`:"")
++(P.length>=2?`<polyline class="chtrend" fill="none" stroke="var(--ac)" stroke-width="2.5" stroke-linejoin="round" points="${P.map(p=>X(p.date).toFixed(1)+","+Y(p.t).toFixed(1)).join(" ")}"/>`:"")
++P.map(p=>`<circle class="chdot" data-date="${p.date}" cx="${X(p.date).toFixed(1)}" cy="${Y(p.kg).toFixed(1)}" r="${p===last?3.5:2.8}" fill="${p===last?"var(--ac)":"var(--mu)"}"><title>${chFD(p.date)}: ${chTrim(p.kg)} kg, trend ${chTrim(p.t)} kg</title></circle>`).join("")
++`</svg><small class="chnote">Dots are scale weigh-ins and the line is your trend, which smooths out daily ups and downs.${gw?" The dashed line is your goal weight.":""}</small>`}
+if(P.length<2)msg=`<small class="chnote">${!P.length?`No weigh-ins in the last ${range} days — your latest was ${chFD(last.date)}. Try a longer range or All to see your history.`
+:range?`Only one weigh-in in the last ${range} days, so there's no trend line yet. Try 90 days or All to see your history.`
+:`Only one weigh-in so far. Add another below and your trend line will appear.`}</small>`;
 const ch=P.length>=2?P[P.length-1].t-P[0].t:null;
-return `<div class="card"><h3>Weight</h3><div class="g2"><input id="wd" type="date" value="${today()}"><input id="wk" type="number" inputmode="decimal" step="0.1" placeholder="Weight in kg"></div><button onclick="addW()">Save weight</button></div>
-<div class="card">${last?`<div class="big">${r1(last.t)} <span>kg trend, latest ${r1(last.kg)} kg</span></div>`+(ch!==null?`<small style="margin:6px 0">${ch>0?"Up":ch<0?"Down":"No change"} ${r1(Math.abs(ch))} kg over this period.</small>`:"")+svg:'<div class="empty">Add your first weigh-in above.</div>'}</div>
-<div class="card"><h3>Recent weigh-ins</h3>${TR.length?TR.slice(-5).reverse().map(w=>`<div class="row"><div><b>${r1(w.kg)} kg</b><small>${fd(w.date)}</small></div><button class="x" onclick="delW('${w.date}')">Delete</button></div>`).join(""):'<div class="empty">Nothing yet.</div>'}</div>`}
-function addW(){const v=+$("#wk").value,d=$("#wd").value;if(!(v>0)||!d)return;S.weights=S.weights.filter(w=>w.date!==d);S.weights.push({date:d,kg:v});save();render()}
-function delW(d){S.weights=S.weights.filter(w=>w.date!==d);save();render()}
-let days=7;
-function vChart(){const B=today(),D=[];for(let i=days-1;i>=0;i--){const d=new Date(B+"T12:00:00");d.setDate(d.getDate()-i);const s=d.toISOString().slice(0,10),T={k:0,p:0,c:0,f:0,n:0};S.log.filter(l=>l.date===s).forEach(l=>{M.forEach(m=>T[m]+=l[m]);T.n++});D.push({s,d,...T})}
-const L=D.filter(x=>x.n),av=m=>L.length?L.reduce((a,x)=>a+x[m],0)/L.length:0;
-const mx=Math.max(S.target*1.15,...D.map(x=>x.k),1),W=320,H=150,bw=W/days,ty=H-S.target/mx*H;
-const bars=D.map((x,i)=>{const h=x.k/mx*H,cx=i*bw+bw/2,lab=days<=7?x.d.toLocaleDateString("en-GB",{weekday:"short"}).slice(0,2):(days<=14||i%5===0?x.d.getDate():"");
-return `<rect x="${i*bw+bw*.15}" y="${H-h}" width="${bw*.7}" height="${h}" rx="3" fill="${x.k>S.target?"var(--f)":"var(--ac)"}"/><text x="${cx}" y="${H+14}" text-anchor="middle" font-size="9" fill="var(--mu)">${lab}</text>`}).join("");
+const spanW=P.length>=2?(new Date(P[P.length-1].date+"T12:00:00")-new Date(P[0].date+"T12:00:00"))/6048e5:0;
+const rate=ch!==null&&spanW>=2?ch/spanW:null;
+const bmi=ht?last.kg/((ht/100)**2):null;
+const stats=chStats([["Change in range",ch===null?"—":chSigned(ch)+" kg"],
+["Rate",rate===null?"—":(rate>0?"+":rate<0?"−":"")+Math.abs(rate).toFixed(2)+" kg/wk"],
+["BMI",bmi===null?"—":chTrim(bmi)]]);
+let proj="";
+if(gw){const diff=gw-last.t;
+if(Math.abs(diff)<=.05)proj=`Your trend is at your ${chTrim(gw)} kg goal.`;
+else if(rate!==null&&Math.sign(rate)===Math.sign(diff)&&Math.abs(rate)>=.05){
+const weeks=Math.abs(diff/rate);
+if(weeks<=104){const eta=new Date(new Date(last.date+"T12:00:00").getTime()+weeks*6048e5);
+proj=`At this rate you'd reach ${chTrim(gw)} kg around ${eta.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}.`}}
+if(!proj)proj=`${chTrim(Math.abs(diff))} kg ${diff<0?"above":"below"} your ${chTrim(gw)} kg goal.`}
+return head+svg+msg+stats
++(proj?`<small class="chproj">${proj}</small>`:"")
++(ht?"":`<small class="chnote">Add your height in Settings to see BMI here.</small>`)
++(ch!==null&&rate===null?`<small class="chnote">Rate per week needs weigh-ins at least two weeks apart in this range.</small>`:"")}
+const CH_METRICS=[
+{id:"cal",label:"Calories",ranges:[7,14,30],def:7,render:chBar({key:"k",unit:"kcal",aria:"Daily calories",
+target:()=>S.target||2000,targetLabel:t=>`target ${r(t).toLocaleString("en-GB")}`,
+colour:(v,t)=>v>t?"var(--f)":"var(--ac)",
+headlineSub:c=>`average kcal on ${c.logged.length} logged day${c.logged.length===1?"":"s"} · last ${c.range} days`,
+emptySub:c=>`Nothing logged in the last ${c.range} days.`,
+stats:c=>[["Days logged",`${c.logged.length}/${c.range}`],
+["At or under target",`${c.logged.filter(d=>d.k<=c.target).length}/${c.logged.length}`],
+["Target",`${r(c.target).toLocaleString("en-GB")} kcal`]],
+note:c=>c.logged.length?`Dashed line is your ${r(c.target).toLocaleString("en-GB")} kcal target. Bars turn amber when you go over it. Days with nothing logged are gaps and don't count in the average.`:""})},
+{id:"weight",label:"Weight",ranges:[30,90,180,0],def:90,render:chWeight},
+{id:"pro",label:"Protein",ranges:[7,14,30],def:7,render:chBar({key:"p",unit:"g",dec:1,aria:"Daily protein",
+target:()=>goals().P,targetLabel:t=>`goal ${r(t)} g`,
+colour:(v,t)=>v>=t?"var(--p)":"color-mix(in srgb,var(--p) 45%,var(--card))",
+headlineSub:c=>`average protein on ${c.logged.length} logged day${c.logged.length===1?"":"s"} · last ${c.range} days`,
+emptySub:c=>`Nothing logged in the last ${c.range} days.`,
+stats:c=>[["Days hit goal",`${c.logged.filter(d=>d.p>=c.target).length}/${c.logged.length}`],
+["Yesterday",chYest(c,d=>r(d.p)+" g")],["Goal",`${r(c.target)} g`]],
+note:c=>c.logged.length?`Dashed line is your ${r(c.target)} g protein goal. Paler bars are days below it.${c.yest.n?"":" Nothing was logged yesterday."}`:""})},
+{id:"fibre",label:"Fibre",ranges:[7,14,30],def:7,render:chBar({key:"fi",unit:"g",dec:1,miss:1,aria:"Daily fibre",
+target:()=>(cp().nt||NDEF).fi,targetLabel:t=>`target ${chTrim(t)} g`,
+colour:(v,t)=>v>=t?"var(--ac)":"color-mix(in srgb,var(--ac) 45%,var(--card))",
+headlineSub:c=>`average known fibre on ${c.known.length} day${c.known.length===1?"":"s"} with fibre data · last ${c.range} days`,
+emptySub:c=>c.logged.length?`No fibre data on anything logged in the last ${c.range} days.`:`Nothing logged in the last ${c.range} days.`,
+stats:c=>[["Days hit target",`${c.logged.filter(d=>d.fi>=c.target).length}/${c.logged.length}`],
+["Yesterday",chYest(c,d=>d.known.fi?chTrim(d.fi)+" g"+(d.miss.fi||d.part.fi?"+":""):"unknown")],
+["Target",`${chTrim(c.target)} g`]],
+note:c=>{if(!c.logged.length)return "";
+const inc=c.logged.filter(d=>d.miss.fi||d.part.fi),none=c.logged.filter(d=>!d.known.fi);
+let s=`Dashed line is your ${chTrim(c.target)} g fibre target. Paler bars are days below it.`;
+if(inc.length)s+=` ${inc.length} of ${c.logged.length} logged day${c.logged.length===1?" has":"s have"} incomplete fibre data (hatched) — those bars show only the fibre that's known, so the true average may be higher.`;
+if(none.length)s+=` ${none.length} logged day${none.length===1?" has":"s have"} no fibre data at all (marked ?), and ${none.length===1?"isn't":"aren't"} counted as zero.`;
+return s}})}];
+function chState(){let st=null;try{st=JSON.parse(localStorage.getItem("plate_chart")||"null")}catch(e){}
+const out={m:"cal",r:{}};CH_METRICS.forEach(m=>out.r[m.id]=m.def);
+if(st&&typeof st==="object"){if(CH_METRICS.some(m=>m.id===st.m))out.m=st.m;
+if(st.r)CH_METRICS.forEach(m=>{if(m.ranges.includes(st.r[m.id]))out.r[m.id]=st.r[m.id]})}
+return out}
+function chSave(st){try{localStorage.setItem("plate_chart",JSON.stringify(st))}catch(e){}}
+function chSetMetric(id){const st=chState();st.m=id;chSave(st);render()}
+function chSetRange(n){const st=chState();st.r[st.m]=n;chSave(st);render()}
+// Averages/macro-share card, kept below the weight cards: it is the only
+// place carbs, fat and macro share appear on Charts. It follows the
+// Calories range (stated in its heading) whichever metric is selected.
+function chAverages(range){const D=chRangeDays(range),L=D.filter(d=>d.n);
+const av=m=>L.length?L.reduce((a,d)=>a+d[m],0)/L.length:0;
 const pk=av("p")*4,ck=av("c")*4,fk=av("f")*9,tt=pk+ck+fk||1,sh=v=>r(v/tt*100);
-const rg=[7,14,30].map(n=>`<button class="${days===n?"":"alt"}" onclick="days=${n};render()">${n} days</button>`).join("");
-return `<h2>Charts</h2><div class="seg">${rg}</div><div class="card"><h3>Calories per day</h3><svg viewBox="0 0 ${W} ${H+20}" width="100%" role="img" aria-label="Daily calories">${bars}<line x1="0" x2="${W}" y1="${ty}" y2="${ty}" stroke="var(--mu)" stroke-dasharray="4 3"/></svg>
-<small>Dashed line is your ${S.target} kcal target. Bars turn amber when you go over it.</small></div>
-<div class="card"><h3>Averages on logged days</h3>${L.length?`<div class="big">${r(av("k"))} <span>kcal a day, ${L.length} day${L.length===1?"":"s"} logged</span></div>
+return `<div class="card"><h3>Averages on logged days · last ${range} days</h3>${L.length?`<div class="big">${r(av("k")).toLocaleString("en-GB")} <span>kcal a day, ${L.length} day${L.length===1?"":"s"} logged</span></div>
 <div class="mac" style="margin:12px 0"><div><b style="color:var(--p)">${r(av("p"))} g</b>protein</div><div><b style="color:var(--c)">${r(av("c"))} g</b>carbs</div><div><b style="color:var(--f)">${r(av("f"))} g</b>fat</div></div>
 <div style="display:flex;height:10px;border-radius:5px;overflow:hidden"><i style="width:${sh(pk)}%;background:var(--p)"></i><i style="width:${sh(ck)}%;background:var(--c)"></i><i style="width:${sh(fk)}%;background:var(--f)"></i></div>
-<small style="margin-top:6px">Share of calories: protein ${sh(pk)}%, carbs ${sh(ck)}%, fat ${sh(fk)}%</small>`:'<div class="empty">Log some meals and your trends will appear here.</div>'}</div>`+vWeight()}
+<small style="margin-top:6px">Share of calories: protein ${sh(pk)}%, carbs ${sh(ck)}%, fat ${sh(fk)}%</small>`:'<div class="empty">Log some meals and your trends will appear here.</div>'}</div>`}
+// Add-weight form + recent weigh-ins, below the chart card (unchanged
+// addW/delW behaviour).
+function vWeight(){const A=[...(S.weights||[])].sort((a,b)=>a.date.localeCompare(b.date));
+return `<div class="card"><h3>Weight</h3><div class="g2"><input id="wd" type="date" value="${today()}"><input id="wk" type="number" inputmode="decimal" step="0.1" placeholder="Weight in kg"></div><button onclick="addW()">Save weight</button></div>
+<div class="card"><h3>Recent weigh-ins</h3>${A.length?A.slice(-5).reverse().map(w=>`<div class="row"><div><b>${chTrim(w.kg)} kg</b><small>${chFD(w.date)}</small></div><button class="x" onclick="delW('${w.date}')">Delete</button></div>`).join(""):'<div class="empty">Nothing yet.</div>'}</div>`}
+function addW(){const v=+$("#wk").value,d=$("#wd").value;if(!(v>0)||!d)return;S.weights=S.weights.filter(w=>w.date!==d);S.weights.push({date:d,kg:v});save();render()}
+function delW(d){S.weights=S.weights.filter(w=>w.date!==d);save();render()}
+function vChart(){const st=chState(),m=CH_METRICS.find(x=>x.id===st.m)||CH_METRICS[0],range=st.r[m.id];
+const chips=CH_METRICS.map(x=>`<button type="button" class="${x.id===m.id?"on":""}" aria-pressed="${x.id===m.id}" data-ch-metric="${x.id}" onclick="chSetMetric('${x.id}')">${x.label}</button>`).join("");
+const rg=m.ranges.map(n=>`<button type="button" class="${range===n?"":"alt"}" aria-pressed="${range===n}" data-ch-range="${n}" onclick="chSetRange(${n})">${n?n+" days":"All"}</button>`).join("");
+return `<h2>Charts</h2><div class="card" id="chcard"><div class="chchips" role="group" aria-label="Chart metric">${chips}</div><div class="seg chrange" role="group" aria-label="Chart range">${rg}</div>${m.render(range)}</div>`+vWeight()+chAverages(st.r.cal)}
 const NDEF={fi:30,sa:11,su:5,sl:6};
 const GDEF={type:"maintain",gw:0,rate:.5,maint:0,ht:0,age:0,sex:"",act:1.375};
 function setGL(k,v){const g=cp().gl=cp().gl||{...GDEF};g[k]=(k==="type"||k==="sex")?v:+v||0;save();render()}
