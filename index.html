@@ -160,6 +160,26 @@ body:not(.ready) nav{display:none}
 .bkicon:focus-visible,.bkconfirm:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 .bkconfirm{border-radius:999px;padding:10px 20px}
 .bkconfirm.del{background:var(--dn);color:var(--card)}
+/* Shared icon actions (2026-12-16): pencil opens edit straight away, the
+   red bin arms a labelled confirm button underneath; tapping the bin again
+   or another row's bin disarms / switches. Primary actions stay words. */
+.icacts{display:flex;gap:6px;flex:none}
+.icbtn{width:44px;height:44px;border-radius:50%;background:var(--card);color:var(--tx);border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.icbtn svg{width:20px;height:20px}
+.icbtn.big{width:52px;height:52px}.icbtn.big svg{width:22px;height:22px}
+.icbtn.on{border-color:var(--ac);color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
+.icbtn.del{color:var(--dn)}
+.icbtn.del.on{border-color:var(--dn);color:var(--dn);box-shadow:inset 0 0 0 1px var(--dn)}
+.icbtn:focus-visible,.icconfirm:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.icconfirm{border-radius:999px;padding:10px 20px}
+.icconfirm.del{background:var(--dn);color:var(--card)}
+.icconfirmrow{display:flex;justify-content:flex-end;padding:0 0 10px}
+.fddelrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-top:1px solid var(--bd);padding-top:12px;margin-top:4px}
+.fddelrow small{flex:1 1 160px;margin:0}
+.edmeal{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px 12px 12px;margin-top:12px}
+.emc .edmeal label{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--tx)}
+.edmeal select{background:var(--card);font-weight:600;padding:12px}
+.edmeal small{margin-top:6px}
 .bking{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:10px 0;border-top:1px solid var(--bd)}
 .bking:first-of-type{border-top:0;padding-top:2px}
 .bking:last-of-type{padding-bottom:2px}
@@ -498,8 +518,8 @@ let recSaveId=null; // set while a Save is stepping back out of the editor
 function histState(){try{return history.state}catch(e){return null}}
 function histPush(st){try{history.pushState(st,"");return true}catch(e){return false}}
 function histBase(){const st=histState();if(st&&st.plate&&st.plate!=="base")try{history.replaceState({plate:"base"},"")}catch(e){}}
-function bkShowList(){tab="book";bk.id=null;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving";add.open=null;mealPushed=false;render();scrollTo(0,bkScroll)}
-function bkShowDetail(id){tab="book";bk.id=id;bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving";add.open=null;mealPushed=false;render();scrollTo(0,0)}
+function bkShowList(){actArm=null;tab="book";bk.id=null;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving";add.open=null;mealPushed=false;render();scrollTo(0,bkScroll)}
+function bkShowDetail(id){actArm=null;tab="book";bk.id=id;bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving";add.open=null;mealPushed=false;render();scrollTo(0,0)}
 const M=["k","p","c","f"],N=["fi","su","fr","sa","sl"];let dq="",fd={};
 const DB=`Whole milk|64|3.4|4.5|3.9
 Semi-skimmed milk|46|3.5|4.7|1.7
@@ -582,15 +602,28 @@ function streakInfo(){const ds=new Set(cp().log.map(l=>l.date)),iso=d=>d.toISOSt
 const wk=[];for(let i=364;i>=0;i--){const x=new Date(today()+"T12:00:00");x.setDate(x.getDate()-i);wk.push({d:iso(x),l:ds.has(iso(x)),w:x.toLocaleDateString("en-GB",{weekday:"narrow"}),n:x.getDate()===1?"1 "+x.toLocaleDateString("en-GB",{month:"short"}):String(x.getDate())})}return{n,wk}}
 let wkOff=0,wkFollow=false;
 const isoD=d=>d.toISOString().slice(0,10),addD=(v,n)=>{const d=new Date(v+"T12:00:00");d.setDate(d.getDate()+n);return isoD(d)};
-function setDate(v){v=v||today();if(v>today())v=today();date=v;wkFollow=true;render()}
+function setDate(v){actArm=null;v=v||today();if(v>today())v=today();date=v;wkFollow=true;render()}
 document.addEventListener("scroll",e=>{const w=e.target;if(w&&w.classList&&w.classList.contains("wk"))wkOff=Math.max(0,w.scrollWidth-w.clientWidth-w.scrollLeft)},true);
 function wkRestore(){const w=document.querySelector(".wk");if(!w)return;w.scrollLeft=w.scrollWidth-w.clientWidth-wkOff;if(!wkFollow)return;wkFollow=false;const d=w.querySelector(".dot.sel");if(!d)return;const l=d.offsetLeft,r=l+d.offsetWidth;if(l<w.scrollLeft||r>w.scrollLeft+w.clientWidth)w.scrollTo({left:l-(w.clientWidth-d.offsetWidth)/2,behavior:"smooth"})}
-function goDate(d){if(d>today())return;date=d;wkFollow=true;render()}
+function goDate(d){actArm=null;if(d>today())return;date=d;wkFollow=true;render()}
 function setLeft(v){S.left=v;try{localStorage.setItem("plate_left",v?"1":"0")}catch(e){}render()}
-function entRows(E){return E.map(l=>`<div class="row"><div><b>${esc(l.name)}</b><small>${esc(l.label)}, ${r(l.k)} kcal, P ${r1(l.p)} C ${r1(l.c)} F ${r1(l.f)}</small></div><div style="display:flex;gap:2px;flex:none"><button class="alt" style="padding:6px 10px" onclick="editLog('${l.id}')">Edit</button><button class="x" onclick="delLog('${l.id}')">Delete</button></div></div>`).join("")}
+function entRow(l){const key="entry:"+l.id,armed=actArm===key;
+return `<div class="row"><div style="min-width:0"><b>${esc(l.name)}</b><small>${esc(l.label)}, ${r(l.k)} kcal, P ${r1(l.p)} C ${r1(l.c)} F ${r1(l.f)}</small></div><div class="icacts">${icBtn(IC_PENCIL,"Edit "+l.name,`editLog('${l.id}')`)}${icBtn(IC_BIN,"Delete "+l.name,`icArm('${key}')`,"del"+(armed?" on":""),armed)}</div></div>${armed?`<div class="icconfirmrow">${icConfirm("Delete entry",`delLog('${l.id}')`,"del")}</div>`:""}`}
+function entRows(E){return E.map(entRow).join("")}
 function addBox(m){plRestore();if(MEALS.includes(m))add.meal=m;plPrune();if(plate.items.length)plSave();
 return `<div class="addbox"><small style="margin:0 0 8px">Add to ${m.toLowerCase()}</small><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${sbox("q","Search foods and recipes",add.q,"qSearch")}</div><button class="alt" style="flex:none" onclick="openScan('today')">Scan barcode</button></div><div id="res"></div>${plTray(m)}</div>`}
 const ic=p=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+/* Icon actions: one armed confirm at a time (actArm key, e.g. "entry:<id>").
+   Arming re-renders, so harvest any open food form / ingredient search first
+   or half-typed values would be lost. Navigation clears actArm (goTab,
+   openMeal, fdOpen, date/profile changes and friends). */
+let actArm=null;
+const IC_PENCIL='<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+IC_BIN='<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>',
+IC_COPY='<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>';
+function icBtn(icon,label,onclick,cls,pressed){return `<button type="button" class="icbtn${cls?" "+cls:""}" aria-label="${esc(label)}"${pressed!=null?` aria-pressed="${pressed}"`:""} onclick="${onclick}">${ic(icon)}</button>`}
+function icConfirm(label,onclick,cls){return `<button type="button" class="icconfirm${cls?" "+cls:""}" onclick="${onclick}">${label}</button>`}
+function icArm(key){fdHarvest();document.querySelectorAll('input[placeholder="Search ingredient"]').forEach((e,k)=>{if(draft.ings[k])draft.ings[k].name=e.value});actArm=actArm===key?null:key;render()}
 const ICON={Breakfast:ic('<path d="M5 11h11v3.5a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14.5V11z"/><path d="M16 12h1.5a2 2 0 0 1 0 4H15.5"/><path d="M8 4v3M11.5 4v3"/>'),
 Lunch:ic('<path d="M3 11h18c0 4.4-3.6 8-9 8s-9-3.6-9-8z"/><path d="M8 7.5c0-1 .8-1.2.8-2.2M12 7.5c0-1 .8-1.2.8-2.2M16 7.5c0-1 .8-1.2.8-2.2"/>'),
 Dinner:ic('<circle cx="12" cy="12" r="4.5"/><path d="M3.5 4.5v4.2a1.6 1.6 0 0 0 3.2 0V4.5M5.1 10v9.5"/><path d="M20.5 19.5v-15c-2.2 1-3.3 3.1-3.3 6V13h3.3"/>'),
@@ -599,8 +632,8 @@ Other:ic('<path d="M8 6.5h11M8 12h11M8 17.5h11"/><circle cx="4.5" cy="6.5" r=".8
 let mealPushed=false;
 const PLUS=[["quick","Quick log",ic('<path d="M13 2.5L5 13.5h6.5l-1 8 8-11H12z"/>')],["food","Add food",ic('<path d="M12 8c-1.6-1.6-6.2-1.4-6.2 4.2 0 3.9 2.5 7.8 4.6 7.8.9 0 1-.5 1.6-.5s.7.5 1.6.5c2.1 0 4.6-3.9 4.6-7.8C18.2 6.6 13.6 6.4 12 8z"/><path d="M12 8c0-2 1.1-3.5 3.2-4.2"/>')],["rec","Add recipe",ic('<path d="M7 14.5a3.8 3.8 0 0 1-.9-7.4A4.6 4.6 0 0 1 12 4a4.6 4.6 0 0 1 5.9 3.1A3.8 3.8 0 0 1 17 14.5V20H7z"/><path d="M7 17.5h10"/>')],["wt","Add weight",ic('<rect x="3.5" y="4" width="17" height="16" rx="3.5"/><path d="M8 9.5a4 4 0 0 1 8 0z"/><path d="M12 9.5l1.8-2"/>')]];
 function plusMenu(){const m=$("#pm");if(!m.hidden){m.hidden=true;return}const hid=NAVD.filter(x=>!NAVSEL.includes(x[0])),bt=a=>`<button class="alt" onclick="plusGo('${a[0]}')">${ic(a[2])}<span>${a[1]}</span></button>`;m.innerHTML=`<div class="pmc" onclick="event.stopPropagation()">${PLUS.map(a=>`<button class="alt" onclick="plusGo('${a[0]}')">${a[2]}<span>${a[1]}</span></button>`).join("")}${hid.length?'<div class="pmd"></div>':""}${hid.map(bt).join("")}</div>`;m.hidden=false}
-function openQuick(){const cur=histState(),up=cur&&cur.plate&&cur.plate!=="base"?(cur.up||1)+1:1;tab="today";add.open="quick";add.meal=autoMeal();add.q="";mealPushed=histPush({plate:"meal",m:"quick",up});render();scrollTo(0,0);setTimeout(()=>{const q=$("#q");if(q)q.focus({preventScroll:true})},0)}
-function setQMeal(v){if(!MEALS.includes(v))return;add.meal=v;add.q="";render()}
+function openQuick(){actArm=null;const cur=histState(),up=cur&&cur.plate&&cur.plate!=="base"?(cur.up||1)+1:1;tab="today";add.open="quick";add.meal=autoMeal();add.q="";mealPushed=histPush({plate:"meal",m:"quick",up});render();scrollTo(0,0);setTimeout(()=>{const q=$("#q");if(q)q.focus({preventScroll:true})},0)}
+function setQMeal(v){actArm=null;if(!MEALS.includes(v))return;add.meal=v;add.q="";render()}
 function quickScreen(L){const m=add.meal,E=L.filter(l=>l.meal===m),T=mealStats(E),day=mealStats(L),K=S.target||2000,dl=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
 return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</button><div class="mtl"><span class="mi">${PLUS[0][2]}</span><div><b>Quick log</b><small style="margin:0">${dl}</small></div></div></div>
 <div class="card mscr"><select aria-label="Meal" onchange="setQMeal(this.value)">${MEALS.map(x=>`<option${x===m?" selected":""}>${x}</option>`).join("")}</select><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:12px"><div class="big">${r(T.k)} <span>kcal</span></div><small style="margin:0;text-align:right">Day so far ${r(day.k)} of ${K}</small></div><div style="margin-top:10px">${msHTML(T)}</div></div>
@@ -672,7 +705,7 @@ ${bk.msg?`<div class="card bkmsg"><b>${esc(bk.msgT||"Logged")}</b><small style="
 <div class="card"><h3>Ingredients &mdash; whole batch</h3><small style="margin-bottom:6px">Tap an ingredient for its nutrition</small>${ings||'<div class="empty">No ingredients.</div>'}</div>
 ${x.notes?`<div class="card"><h3>Notes</h3><div style="white-space:pre-line">${esc(x.notes)}</div></div>`:""}
 <div class="card"><h3>Log this recipe</h3><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input id="bkamt" type="number" inputmode="decimal" step="any" min="0" value="${bk.logAmt}" oninput="bkLogAmt(this.value)" style="max-width:110px;flex:none" aria-label="Amount to log"><span class="tg" id="bklogtg"><button type="button" data-u="serving" class="${bk.logUnit==="serving"?"on":""}" onclick="bkLogUnit('serving')">Servings</button>${it.sg>0?`<button type="button" data-u="g" class="${bk.logUnit==="g"?"on":""}" onclick="bkLogUnit('g')">Grams</button>`:""}</span></div><div class="prev" id="bklogprev">${bkLogPrevTxt(it)}</div><small style="margin-bottom:10px">Logs to ${esc(autoMeal())} for ${esc(cp().name)} today.</small><button style="width:100%" onclick="bookLogAmt('${x.id}')">Log to ${esc(autoMeal())}</button></div>
-<div class="bkacts"><div class="bkicons"><button type="button" class="bkicon${bk.act==="edit"?" on":""}" aria-label="Edit" aria-pressed="${bk.act==="edit"}" onclick="bkAct('edit')">${ic('<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>')}</button><button type="button" class="bkicon${bk.act==="copy"?" on":""}" aria-label="Copy" aria-pressed="${bk.act==="copy"}" onclick="bkAct('copy')">${ic('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>')}</button><button type="button" class="bkicon del${bk.act==="delete"?" on":""}" aria-label="Delete" aria-pressed="${bk.act==="delete"}" onclick="bkAct('delete')">${ic('<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>')}</button></div>${bk.act?`<button type="button" class="bkconfirm${bk.act==="delete"?" del":""}" onclick="bkActGo('${x.id}')">${{edit:"Edit recipe",copy:"Copy recipe",delete:"Delete recipe"}[bk.act]}</button>`:""}</div>`}
+<div class="bkacts"><div class="bkicons"><button type="button" class="bkicon${bk.act==="edit"?" on":""}" aria-label="Edit ${esc(x.name)}" aria-pressed="${bk.act==="edit"}" onclick="bkAct('edit')">${ic('<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>')}</button><button type="button" class="bkicon${bk.act==="copy"?" on":""}" aria-label="Copy ${esc(x.name)}" aria-pressed="${bk.act==="copy"}" onclick="bkAct('copy')">${ic('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>')}</button><button type="button" class="bkicon del${bk.act==="delete"?" on":""}" aria-label="Delete ${esc(x.name)}" aria-pressed="${bk.act==="delete"}" onclick="bkAct('delete')">${ic('<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>')}</button></div>${bk.act?`<button type="button" class="bkconfirm${bk.act==="delete"?" del":""}" onclick="bkActGo('${x.id}')">${{edit:"Edit recipe",copy:"Copy recipe",delete:"Delete recipe"}[bk.act]}</button>`:""}</div>`}
 function vBook(){const all=items().filter(i=>i.t==="Recipes");
 if(bk.id){const x=bkRec(bk.id);if(x)return bkDetail(x);bk.id=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}
 const chip=(f,l,extra)=>`<button class="${bk.f===f?"on":""}" aria-pressed="${bk.f===f}" onclick="bkFilter('${f}')">${l}${extra||""}</button>`;
@@ -708,7 +741,7 @@ function navLoad(){try{const a=JSON.parse(localStorage.getItem("plate_nav")||"nu
 let NAVSEL=navLoad();
 function buildNav(){const L=NAVD.filter(x=>NAVSEL.includes(x[0])),h=Math.ceil(L.length/2),b=x=>`<button data-t="${x[0]}">${ic(x[2])}${x[1]}</button>`;
 $("#nv").innerHTML=L.slice(0,h).map(b).join("")+`<button class="pl" aria-label="Menu" aria-haspopup="true" onclick="plusMenu()"><span>${PLSVG}</span></button>`+L.slice(h).map(b).join("");
-document.querySelectorAll("nav button[data-t]").forEach(b=>b.onclick=()=>{$("#pm").hidden=true;histBase();tab=b.dataset.t;if(tab==="book"){bk.id=null;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}add.open=null;mealPushed=false;render();scrollTo(0,tab==="chat"?document.body.scrollHeight:0)});
+document.querySelectorAll("nav button[data-t]").forEach(b=>b.onclick=()=>{actArm=null;$("#pm").hidden=true;histBase();tab=b.dataset.t;if(tab==="book"){bk.id=null;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}add.open=null;mealPushed=false;render();scrollTo(0,tab==="chat"?document.body.scrollHeight:0)});
 document.querySelectorAll("nav button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===tab))}
 function navSave(){try{localStorage.setItem("plate_nav",JSON.stringify(NAVSEL))}catch(e){}buildNav();render()}
 function navTog(id){const i=NAVSEL.indexOf(id);if(i>=0){if(NAVSEL.length<=1)return;NAVSEL.splice(i,1)}else{if(NAVSEL.length>=4)return;NAVSEL.push(id)}NAVSEL=NAVD.map(x=>x[0]).filter(k=>NAVSEL.includes(k));navSave()}
@@ -716,20 +749,23 @@ function navReset(){NAVSEL=NAVDEF.slice();navSave()}
 function vNavSet(){const n=NAVSEL.length;return `<div class="card"><h3>Bottom bar</h3><small>Choose up to 4 items for the bar. Anything left out moves into the menu on the centre button. Saved on this device only.</small>${NAVD.map(x=>{const on=NAVSEL.includes(x[0]);return `<div class="row"><div style="display:flex;align-items:center;gap:10px">${ic(x[2])}<b>${x[1]}</b></div><button class="${on?"":"alt"}" onclick="navTog('${x[0]}')"${(!on&&n>=4)||(on&&n<=1)?" disabled":""}>${on?"In bar":"In menu"}</button></div>`}).join("")}<small>${n} of 4 chosen${n>=4?". Remove one to add another.":""}</small><button class="alt" style="margin-top:8px" onclick="navReset()">Reset to default</button></div>`}
 const lbParse=l=>{const m=/^(\d+(?:\.\d+)?)\s+(.+)$/.exec(l||"");return m?{n:+m[1],rest:m[2]}:null};
 let ed=null;
-function editLog(id){const l=S.log.find(x=>x.id===id);if(!l)return;const lp=lbParse(l.label);ed={id,name:l.name,meal:l.meal||"",date:l.date,n0:lp?lp.n:0,amt:lp?String(lp.n):"",rest:lp?lp.rest:""};
+function editLog(id){const l=S.log.find(x=>x.id===id);if(!l)return;if(actArm){actArm=null;render()}const lp=lbParse(l.label);ed={id,name:l.name,meal:l.meal||"",date:l.date,n0:lp?lp.n:0,amt:lp?String(lp.n):"",rest:lp?lp.rest:""};
 const ms=MEALS.includes(ed.meal)?MEALS:MEALS.concat([ed.meal]),m=$("#em");
-m.innerHTML=`<div class="emc" onclick="event.stopPropagation()"><h3>Edit entry</h3><label>Name</label><input id="edn" value="${esc(ed.name)}" oninput="ed.name=this.value">${lp?`<label>Amount (${esc(lp.rest.replace(/\s*\(.*\)$/,""))})</label><input id="eda" type="number" inputmode="decimal" step="any" min="0" value="${esc(ed.amt)}" oninput="ed.amt=this.value;edPrev()">`:`<small style="margin-top:10px">This entry has no amount that can be changed. You can still edit the name, meal and day.</small>`}<small id="edp" style="margin-top:6px"></small><label>Meal</label><select onchange="ed.meal=this.value">${ms.map(x=>`<option value="${esc(x)}"${x===ed.meal?" selected":""}>${esc(x||"Other")}</option>`).join("")}</select><label>Day</label><input type="date" value="${esc(ed.date)}" max="${today()}" onchange="ed.date=this.value"><div style="display:flex;gap:8px;margin-top:14px"><button class="alt" style="flex:1" onclick="edClose()">Cancel</button><button style="flex:1" onclick="edSave()">Save</button></div></div>`;m.hidden=false;edPrev()}
+m.innerHTML=`<div class="emc" onclick="event.stopPropagation()"><h3>Edit entry</h3><label for="edn">Name</label><input id="edn" value="${esc(ed.name)}" oninput="ed.name=this.value">${lp?`<label for="eda">Amount (${esc(lp.rest.replace(/\s*\(.*\)$/,""))})</label><input id="eda" type="number" inputmode="decimal" step="any" min="0" value="${esc(ed.amt)}" oninput="ed.amt=this.value;edPrev()">`:`<small style="margin-top:10px">This entry has no amount that can be changed. You can still edit the name, meal and day.</small>`}<small id="edp" style="margin-top:6px"></small><div class="edmeal"><label for="edmeal">Meal</label><select id="edmeal" aria-label="Meal" onchange="ed.meal=this.value">${ms.map(x=>`<option value="${esc(x)}"${x===ed.meal?" selected":""}>${esc(x||"Other")}</option>`).join("")}</select><small>Pick another meal to move this entry there.</small></div><label for="edday">Day</label><input id="edday" type="date" value="${esc(ed.date)}" max="${today()}" onchange="ed.date=this.value"><div style="display:flex;gap:8px;margin-top:14px"><button class="alt" style="flex:1" onclick="edClose()">Cancel</button><button style="flex:1" onclick="edSave()">Save</button></div></div>`;m.hidden=false;edPrev()}
 function edF(){if(!ed.n0)return 1;const a=+ed.amt;return a>0?a/ed.n0:0}
 function edPrev(){const l=S.log.find(x=>x.id===ed.id),e=$("#edp");if(!l||!e)return;const f=edF();e.textContent=f>0?`${r(l.k*f)} kcal, P ${r1(l.p*f)} C ${r1(l.c*f)} F ${r1(l.f*f)}`:"Enter an amount above 0"}
 function edClose(){$("#em").hidden=true;ed=null}
 function edSave(){if(!ed)return;const l=S.log.find(x=>x.id===ed.id);if(!l){edClose();return}const f=edF(),nm=(ed.name||"").trim();if(!nm||f<=0||!ed.date||ed.date>today())return;
 if(ed.n0&&f!==1){const q=r1(+ed.amt),rs=ed.rest.replace(/\((\d+(?:\.\d+)?) g\)/,(a,g)=>`(${r(g*f)} g)`);l.label=(ed.rest==="g"?String(r(+ed.amt)):String(q))+" "+rs;M.concat(N).forEach(x=>{if(l[x]!=null)l[x]=Math.round(l[x]*f*100)/100})}
-l.name=nm;l.meal=ed.meal;l.date=ed.date;edClose();save();render()}
-function goTab(t){if(t==="rec"&&!SHOW_OLD_RECIPE_LIST)t="book";histBase();tab=t;if(t==="book"){bk.id=null;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}add.open=null;mealPushed=false;render();scrollTo(0,0)}
+const oldMeal=l.meal;l.name=nm;l.meal=ed.meal;l.date=ed.date;actArm=null;
+/* Follow a moved entry to its new meal screen, so it does not look deleted. */
+if(ed.meal!==oldMeal){if(add.open===oldMeal||(add.open==="Other"&&!MEALS.includes(oldMeal))){add.open=MEALS.includes(ed.meal)?ed.meal:"Other";if(MEALS.includes(ed.meal))add.meal=ed.meal}else if(add.open==="quick"&&add.meal===oldMeal&&MEALS.includes(ed.meal))add.meal=ed.meal}
+edClose();save();render()}
+function goTab(t){actArm=null;if(t==="rec"&&!SHOW_OLD_RECIPE_LIST)t="book";histBase();tab=t;if(t==="book"){bk.id=null;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}add.open=null;mealPushed=false;render();scrollTo(0,0)}
 // Open the recipe editor for a new recipe, remembering where Cancel should
 // return to (the book list, a recipe detail, or whichever tab the centre
 // menu was opened from). Save always lands in the book (see addRec).
-function openAddRec(){if(tab==="book"&&!bk.id)bkScroll=scrollY;recReturn={tab:tab,id:tab==="book"?bk.id:null};bk.act=null;bk.msg="";tab="rec";add.open=null;mealPushed=false;recOpenHist();render();scrollTo(0,0)}
+function openAddRec(){actArm=null;if(tab==="book"&&!bk.id)bkScroll=scrollY;recReturn={tab:tab,id:tab==="book"?bk.id:null};bk.act=null;bk.msg="";tab="rec";add.open=null;mealPushed=false;recOpenHist();render();scrollTo(0,0)}
 // Push the editor entry (unless the old list is un-hidden, where the editor
 // keeps its old in-place behaviour) and snapshot the draft as opened.
 function recOpenHist(){recSnap=JSON.stringify(draft);if(!SHOW_OLD_RECIPE_LIST)histPush({plate:"rec"})}
@@ -739,16 +775,16 @@ function recOpenHist(){recSnap=JSON.stringify(draft);if(!SHOW_OLD_RECIPE_LIST)hi
 function recChanged(){if(recSnap===null)return false;if(JSON.stringify(draft)!==recSnap)return true;
 const ins=document.querySelectorAll('input[placeholder="Search ingredient"]');
 return [...ins].some((e,k)=>e.value!==((draft.ings[k]&&draft.ings[k].name)||""))}
-function plusGo(k){closePlus();if(k==="quick"){openQuick();return}if(NAVD.some(x=>x[0]===k)){goTab(k);if(k==="chat")scrollTo(0,document.body.scrollHeight);return}if(k==="food"){fdHarvest();fdUI.form=true;fdUI.detail=null}if(k==="rec")openAddRec();else goTab(k==="food"?"foods":"chart");setTimeout(()=>{const e=k==="food"?$("#fn"):k==="wt"?$("#wk"):$("#app .card input");if(e){e.scrollIntoView({block:"center"});try{e.focus({preventScroll:true})}catch(x){}}},0)}
+function plusGo(k){actArm=null;closePlus();if(k==="quick"){openQuick();return}if(NAVD.some(x=>x[0]===k)){goTab(k);if(k==="chat")scrollTo(0,document.body.scrollHeight);return}if(k==="food"){fdHarvest();fdUI.form=true;fdUI.detail=null}if(k==="rec")openAddRec();else goTab(k==="food"?"foods":"chart");setTimeout(()=>{const e=k==="food"?$("#fn"):k==="wt"?$("#wk"):$("#app .card input");if(e){e.scrollIntoView({block:"center"});try{e.focus({preventScroll:true})}catch(x){}}},0)}
 function nutScreen(L,T,G,K,NT,NM,nrow,pct){const dl=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"}),sh=(g,m)=>T.k?r(g*m/T.k*100):0;
 return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</button><div class="mtl"><div><b>Nutrition overview</b><small style="margin:0">${dl}</small></div></div></div>
 <div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div class="big">${r(T.k)} <span>of ${K} kcal</span></div><div class="tg"><button class="${S.left?"":"on"}" onclick="setLeft(false)">Consumed</button><button class="${S.left?"on":""}" onclick="setLeft(true)">Remaining</button></div></div><div class="bar"><i style="width:${pct}%"></i></div></div>
 <div class="card"><h3>Macros</h3>${pb("Protein",T.p,G.P,"--p")}${pb("Carbs",T.c,G.C,"--c")}${pb("Fat",T.f,G.F,"--f")}<small style="margin-top:10px">Share of calories: protein ${sh(T.p,4)}%, carbs ${sh(T.c,4)}%, fat ${sh(T.f,9)}%</small></div>
 <div class="card"><h3>Fibre and other nutrients</h3>${nrow}<div class="row" style="margin-top:10px"><div><b>Total sugars</b><small>Includes natural sugars. Free sugars are counted above.</small></div><b>${r1(NT.su)} g</b></div>${L.length&&NM.su?`<small>${NM.su} of ${L.length} entries have no sugars data</small>`:""}</div>`}
-function openMeal(m){const cur=histState(),up=cur&&cur.plate&&cur.plate!=="base"?(cur.up||1)+1:1;add.open=m;if(MEALS.includes(m))add.meal=m;add.q="";mealPushed=histPush({plate:"meal",m,up});render();scrollTo(0,0)}
-function closeMeal(){if(mealPushed){mealPushed=false;history.back();return}add.open=null;render();scrollTo(0,0)}
+function openMeal(m){actArm=null;const cur=histState(),up=cur&&cur.plate&&cur.plate!=="base"?(cur.up||1)+1:1;add.open=m;if(MEALS.includes(m))add.meal=m;add.q="";mealPushed=histPush({plate:"meal",m,up});render();scrollTo(0,0)}
+function closeMeal(){actArm=null;if(mealPushed){mealPushed=false;history.back();return}add.open=null;render();scrollTo(0,0)}
 window.addEventListener("popstate",e=>{
-const st=e.state||{},wasEditor=tab==="rec",wasMeal=!!add.open,wasDetail=tab==="book"&&!!bk.id;
+actArm=null;const st=e.state||{},wasEditor=tab==="rec",wasMeal=!!add.open,wasDetail=tab==="book"&&!!bk.id;
 mealPushed=false;
 // A Save steps back out of the editor first, then lands on the saved
 // recipe's detail: the entry underneath is reused when it is already a
@@ -884,7 +920,7 @@ const todayInner=`
 return ovCard({L:L,T:T,G:G,K:K,NT:NT,NM:NM,NI:NI,NG:NG,todayInner:todayInner,date:date,log:cp().log})})();
 const oth=L.filter(l=>!MEALS.includes(l.meal));
 return dateCard+calCard+MEALS.map(m=>mealCard(m,L.filter(l=>l.meal===m))).join("")+(oth.length?mealCard("Other",oth):"")}
-function setProf(id){S.cur=id;add.q="";try{localStorage.setItem("plate_cur",id)}catch(e){}render()}
+function setProf(id){actArm=null;S.cur=id;add.q="";try{localStorage.setItem("plate_cur",id)}catch(e){}render()}
 function renameProf(id,v){const p=S.profiles.find(x=>x.id===id);if(p&&v.trim()){p.name=v.trim();save();render()}}
 let lo={q:"",st:"",items:[],msg:""},loT=0;
 function loHTML(q){if(lo.q!==q||!lo.st)return"";if(lo.st==="load")return'<small style="margin:10px 0 6px">Searching Open Food Facts…</small>';if(lo.st==="err")return`<small style="margin:10px 0 6px;color:var(--dn)">${esc(lo.msg)}</small>`;if(!lo.items.length){if(/^\d{8,14}$/.test(q))return`<small style="margin:10px 0 6px">No product found for barcode <b>${esc(q)}</b> in Open Food Facts.</small><div class="seg" style="margin-top:6px"><button class="alt" onclick="openScan('today')">Scan again</button><button class="alt" onclick="scanManual('${q}')">Add it manually</button></div>`;return'<small style="margin:10px 0 6px">Nothing found online either.</small>'}
@@ -1099,13 +1135,13 @@ const other=()=>S.profiles.find(p=>p.id!==cp().id)||cp();
 const uf=(it,u)=>{const x=(it.units||[]).find(y=>y.u===u);return x?x.f:1};
 function entLabel(it,a,u){const x=+a||0,b=x*uf(it,u),gm=it.bs==="s"?(it.sgw>0?b*it.sgw:0):it.bs==="ml"?0:b;if(u==="g")return `${r(x)} g`;const t=u==="serving"?`${r1(x)} serving${x===1?"":"s"}`:`${r1(x)} ${u}`;return gm>0&&u!=="ml"?`${t} (${r(gm)} g)`:t}
 function shiftDay(n){setDate(addD(date,n))}
-function goToday(){date=today();wkOff=0;wkFollow=true;render()}
+function goToday(){actArm=null;date=today();wkOff=0;wkFollow=true;render()}
 function toggleLeft(){S.left=!S.left;try{localStorage.setItem("plate_left",S.left?"1":"0")}catch(e){}render()}
 function setMeal(m){add.meal=m;render()}
 function entHTML(L){if(!L.length)return '<div class="empty">Nothing logged for this day yet.</div>';
 const gs=[...MEALS,"Other"].map(m=>[m,L.filter(l=>(MEALS.includes(l.meal)?l.meal:"Other")===m)]).filter(g=>g[1].length);
-return gs.map(([m,e])=>`<p style="margin:12px 0 0"><b>${m}</b> <small style="display:inline">${r(e.reduce((a,l)=>a+l.k,0))} kcal, ${r(e.reduce((a,l)=>a+l.p,0))} g protein</small></p>`+e.map(l=>`<div class="row"><div><b>${esc(l.name)}</b><small>${esc(l.label)}, ${r(l.k)} kcal, P ${r1(l.p)} C ${r1(l.c)} F ${r1(l.f)}</small></div><button class="x" onclick="delLog('${l.id}')">Delete</button></div>`).join("")).join("")}
-function delLog(id){S.log=S.log.filter(l=>l.id!==id);save();render()}
+return gs.map(([m,e])=>`<p style="margin:12px 0 0"><b>${m}</b> <small style="display:inline">${r(e.reduce((a,l)=>a+l.k,0))} kcal, ${r(e.reduce((a,l)=>a+l.p,0))} g protein</small></p>`+entRows(e)).join("")}
+function delLog(id){actArm=null;S.log=S.log.filter(l=>l.id!==id);save();render()}
 /* Foods library: sticky search over your own foods (starter/online results
    stay underneath), one chip row, A-Z list with a right-hand alphabet rail,
    nutrition detail on tap, add/edit form collapsed until needed.
@@ -1171,16 +1207,16 @@ fdRailSync()}
 function foodSearch(v){dq=v;fdListUpdate();dsearch(v)}
 function fdChip(c){fdUI.chip=c;fdListUpdate();
 const w=$(".fdwrap"),st=$(".fdstick");if(w&&st){const y=w.getBoundingClientRect().top+scrollY-st.offsetHeight-4;if(scrollY>y)scrollTo(0,Math.max(0,y));fdRailSync()}}
-function fdOpen(id){fdHarvest();fdUI.scroll=scrollY;fdUI.detail=id;render();scrollTo(0,0)}
-function fdBack(){fdUI.detail=null;render();scrollTo(0,fdUI.scroll||0);fdRailSync()}
+function fdOpen(id){actArm=null;fdHarvest();fdUI.scroll=scrollY;fdUI.detail=id;render();scrollTo(0,0)}
+function fdBack(){actArm=null;fdUI.detail=null;render();scrollTo(0,fdUI.scroll||0);fdRailSync()}
 function fdFormScroll(){const e=$("#fdform"),st=$(".fdstick");if(e)scrollTo(0,Math.max(0,e.getBoundingClientRect().top+scrollY-(st?st.offsetHeight:150)-8))}
 /* The add/edit form is collapsible: collapsing harvests the typed values
    into fd first, so reopening shows the draft intact. Only Cancel (and a
    successful save) clears it. */
 function fdHarvest(){if(!$("#fdform"))return;FF.forEach(([i,k])=>{const e=$("#"+i);if(e)fd[k]=e.value});const bs=$("#fbs"),fy=$("#fy");if(bs)fd.bs=bs.value;if(fy)fd.fy=fy.value}
-function fdCollapse(){fdHarvest();fdUI.form=false;const back=fdUI.fromDetail;fdUI.detail=back&&fd.id===back?back:null;render();if(fdUI.detail)scrollTo(0,0);
-const t=fdUI.detail?document.querySelector(".fddet .seg button"):$("#fdtog");if(t)try{t.focus({preventScroll:true})}catch(e){}}
-function fdAdd(){if(fdUI.form){fdCollapse();return}fdUI.form=true;fdUI.fromDetail=null;fdUI.detail=null;render();fdFormScroll();
+function fdCollapse(){actArm=null;fdHarvest();fdUI.form=false;const back=fdUI.fromDetail;fdUI.detail=back&&fd.id===back?back:null;render();if(fdUI.detail)scrollTo(0,0);
+const t=fdUI.detail?document.querySelector(".fddet .icbtn"):$("#fdtog");if(t)try{t.focus({preventScroll:true})}catch(e){}}
+function fdAdd(){actArm=null;if(fdUI.form){fdCollapse();return}fdUI.form=true;fdUI.fromDetail=null;fdUI.detail=null;render();fdFormScroll();
 setTimeout(()=>{const e=$("#fn");if(e)try{e.focus({preventScroll:true})}catch(x){e.focus()}},0)}
 const fdVal=(v,u)=>v==null?'<b class="unk">Unknown</b>':`<b>${Math.round(v*100)/100} ${u}</b>`;
 function fdDetail(f){const it=items().find(x=>x.id===f.id),used=S.recipes.filter(x=>(x.ings||[]).some(i=>i.fid===f.id));
@@ -1190,13 +1226,13 @@ return `<button class="alt fdback" onclick="fdBack()">‹ Foods</button><div cla
 <div class="fdgrid"><div><small>Calories</small><b>${r(f.k)} kcal</b></div><div><small>Protein</small>${fdVal(f.p,"g")}</div><div><small>Carbs</small>${fdVal(f.c,"g")}</div><div><small>Fat</small>${fdVal(f.f,"g")}</div></div>
 <div class="fdgrid sub"><div><small>Fibre</small>${fdVal(f.fi,"g")}</div><div><small>Total sugars</small>${fdVal(f.su,"g")}</div><div><small>Free sugars</small>${fdVal(fdFree(f),"g")}</div><div><small>Saturates</small>${fdVal(f.sa,"g")}</div><div><small>Salt</small>${fdVal(f.sl,"g")}</div></div>
 <small>${used.length?`Used in ${used.length} recipe${used.length===1?"":"s"}: ${used.map(x=>esc(x.name)).join(", ")}`:"Not used in any recipe yet."}</small>
-${fdMissing(f)?`<small style="margin-top:8px">Missing ${fdMissTxt(f)} data — tap Edit to add it from the packet label.</small>`:""}
-<div class="seg" style="margin:14px 0 0"><button onclick="editFood('${f.id}')">Edit</button><button class="alt fddel" onclick="delFood('${f.id}')">Delete</button></div></div>`}
+${fdMissing(f)?`<small style="margin-top:8px">Missing ${fdMissTxt(f)} data — tap Edit food below to add it from the packet label.</small>`:""}
+${(()=>{const ae=actArm==="food:edit:"+f.id,ad=actArm==="food:del:"+f.id;return `<div class="bkacts" style="margin:16px 0 2px"><div class="bkicons">${icBtn(IC_PENCIL,"Edit "+f.name,`icArm('food:edit:${f.id}')`,"big"+(ae?" on":""),ae)}${icBtn(IC_BIN,"Delete "+f.name,`icArm('food:del:${f.id}')`,"big del"+(ad?" on":""),ad)}</div>${ae?icConfirm("Edit food",`editFood('${f.id}')`):""}${ad?icConfirm("Delete food",`delFood('${f.id}')`,"del")+`<small>It will also be removed from any recipes that use it.</small>`:""}</div>`})()}</div>`}
 function fdFormHTML(){const bs=bsOf(fd),pl=bs==="s"?"per serving":bs==="ml"?"per 100 ml":"per 100 g",n=(i,p,k)=>`<input id="${i}" type="number" inputmode="decimal" placeholder="${p}" value="${fd[k]??""}">`;
 return `<div class="card fdform" id="fdform"><h3><button type="button" class="fdformtog" aria-expanded="true" aria-controls="fdform" aria-label="Hide ${fd.id?"edit":"add"} food" onclick="fdCollapse()"><span>${fd.id?"Edit food":"Add food"}</span> <span class="fdformchev" aria-hidden="true">▴</span></button></h3><div class="g2"><input id="fn" class="w" placeholder="Name, e.g. Semi-skimmed milk" value="${esc(fd.name||"")}"><div class="w"><small>The nutrition values below are per</small><select id="fbs" onchange="setFBasis(this.value)"><option value="g"${bs==="g"?" selected":""}>100 g</option><option value="ml"${bs==="ml"?" selected":""}>100 ml</option><option value="s"${bs==="s"?" selected":""}>1 serving (for example 5 chicken wings)</option></select></div>
 <div class="w"><small>${bs==="s"?"One serving is (number and measure, e.g. 5 wings or 1 tbsp)":"A serving, if you want measures like tbsp or slice (optional)"}</small><div class="g2" style="margin:0"><input id="fsq" type="number" inputmode="decimal" placeholder="Number, e.g. 5" value="${fd.bq||""}"><input id="fsu" list="fmu" placeholder="Measure, e.g. wings" value="${esc(fd.bu||"")}"></div><datalist id="fmu">${["tbsp","tsp","cup","ml","g","slice","piece","wing","can","scoop","pinch"].map(x=>`<option value="${x}">`).join("")}</datalist></div>
 <input id="fs" type="number" inputmode="decimal" class="w" placeholder="${bs==="s"?"Weight of one serving in g (optional)":"Weight of one serving in "+bs+" (needed for a measure)"}" value="${fd.sg||""}">
-${n("fk","kcal "+pl,"k")}${n("fp","Protein "+pl,"p")}${n("fc","Carbs "+pl,"c")}${n("ff","Fat "+pl,"f")}${n("fb","Fibre "+pl+" (optional)","fi")}${n("fg","Sugars "+pl+" (optional)","su")}${n("fq","Free sugars "+pl+" (optional)","fr")}${n("fa","Saturates "+pl+" (optional)","sa")}${n("fz","Salt "+pl+" (optional)","sl")}<div class="w"><small>Quick set for free sugars</small><select id="fy"><option value=""${!fd.fy?" selected":""}>Leave as entered</option><option value="none"${fd.fy==="none"?" selected":""}>None: natural sugars (whole fruit, veg, plain milk)</option><option value="all"${fd.fy==="all"?" selected":""}>All of the sugars count (sweets, juice, sauces)</option></select></div></div><div class="prev" id="fmsg"></div><div class="seg"><button onclick="addFood()">${fd.id?"Update food":"Save food"}</button><button class="alt" onclick="cancelFood()">Cancel</button>${fd.id?`<button class="alt fddel" onclick="delFood('${fd.id}')">Delete</button>`:""}</div></div>`}
+${n("fk","kcal "+pl,"k")}${n("fp","Protein "+pl,"p")}${n("fc","Carbs "+pl,"c")}${n("ff","Fat "+pl,"f")}${n("fb","Fibre "+pl+" (optional)","fi")}${n("fg","Sugars "+pl+" (optional)","su")}${n("fq","Free sugars "+pl+" (optional)","fr")}${n("fa","Saturates "+pl+" (optional)","sa")}${n("fz","Salt "+pl+" (optional)","sl")}<div class="w"><small>Quick set for free sugars</small><select id="fy"><option value=""${!fd.fy?" selected":""}>Leave as entered</option><option value="none"${fd.fy==="none"?" selected":""}>None: natural sugars (whole fruit, veg, plain milk)</option><option value="all"${fd.fy==="all"?" selected":""}>All of the sugars count (sweets, juice, sauces)</option></select></div></div><div class="prev" id="fmsg"></div><div class="seg"><button onclick="addFood()">${fd.id?"Update food":"Save food"}</button><button class="alt" onclick="cancelFood()">Cancel</button></div>${fd.id?(()=>{const ad=actArm==="foodform:del:"+fd.id;return `<div class="fddelrow">${icBtn(IC_BIN,"Delete "+(fd.name||"food"),`icArm('foodform:del:${fd.id}')`,"del"+(ad?" on":""),ad)}${ad?icConfirm("Delete food",`delFood('${fd.id}')`,"del")+`<small>It will also be removed from any recipes that use it.</small>`:""}</div>`})():""}</div>`}
 function vFoods(){if(fdUI.detail){const f=S.foods.find(x=>x.id===fdUI.detail);if(f)return fdDetail(f);fdUI.detail=null}
 const d=fdListData();
 return `<div class="fdhead"><h2>Foods</h2><small>${S.foods.length} food${S.foods.length===1?"":"s"}</small></div>
@@ -1212,19 +1248,18 @@ if(bs!=="s"&&own&&!sg0){fm.textContent=`To use “${bu}”, enter how much one s
 const wasId=fd.id||null,back=fdUI.fromDetail;
 const o={id:fd.id||uid(),bs,bu:own||bs==="s"&&bu?bu:"",bq:own||bs==="s"&&bu?(bq0||1):0,name,k:v("fk"),p:v("fp"),c:v("fc"),f:v("ff"),fi:nv("fb"),su:nv("fg"),fr:fy(),sa:nv("fa"),sl:nv("fz"),sg:v("fs")||0},i=S.foods.findIndex(x=>x.id===o.id);
 if(i>=0){if(S.foods[i].measures)o.measures=S.foods[i].measures;S.foods[i]=o}else S.foods.push(o);
-fd={};fdUI.form=false;fdUI.fromDetail=null;save();
+fd={};fdUI.form=false;fdUI.fromDetail=null;actArm=null;save();
 if(wasId&&back===wasId){fdUI.detail=wasId;render();scrollTo(0,0);return}
 fdUI.detail=null;
 if(!fdFiltered().some(x=>x.id===o.id)){dq="";fdUI.chip="all"}
 render();
 const row=document.querySelector(`#fdlist .fdrow[data-main="1"][data-id="${o.id}"]`)||document.querySelector(`#fdlist .fdrow[data-id="${o.id}"]`),st=$(".fdstick");
 if(row)scrollTo(0,Math.max(0,row.getBoundingClientRect().top+scrollY-(st?st.offsetHeight:150)-8));fdRailSync()}
-function editFood(id){const f=S.foods.find(x=>x.id===id);if(!f)return;if(fd.id!==id)fd={...f};fdUI.form=true;fdUI.fromDetail=fdUI.detail===id?id:null;fdUI.detail=null;render();fdFormScroll()}
+function editFood(id){actArm=null;const f=S.foods.find(x=>x.id===id);if(!f)return;if(fd.id!==id)fd={...f};fdUI.form=true;fdUI.fromDetail=fdUI.detail===id?id:null;fdUI.detail=null;render();fdFormScroll()}
 const FF=[["fn","name"],["fk","k"],["fp","p"],["fc","c"],["ff","f"],["fb","fi"],["fg","su"],["fq","fr"],["fa","sa"],["fz","sl"],["fs","sg"],["fsq","bq"],["fsu","bu"]];
 function setFBasis(v){fdHarvest();fd.bs=v;render()}
-function cancelFood(){const back=fdUI.fromDetail;fd={};fdUI.form=false;fdUI.fromDetail=null;fdUI.detail=back||null;render();if(back)scrollTo(0,0)}
-function delFood(id){const f=S.foods.find(x=>x.id===id);
-if(!confirm(`Delete “${f?f.name:"this food"}”? It will also be removed from any recipes that use it.`))return;
+function cancelFood(){actArm=null;const back=fdUI.fromDetail;fd={};fdUI.form=false;fdUI.fromDetail=null;fdUI.detail=back||null;render();if(back)scrollTo(0,0)}
+function delFood(id){actArm=null;
 S.foods=S.foods.filter(x=>x.id!==id);S.recipes.forEach(r=>r.ings=r.ings.filter(i=>i.fid!==id));
 if(fd.id===id)fd={};fdUI.detail=null;fdUI.form=false;fdUI.fromDetail=null;save();render();scrollTo(0,fdUI.scroll||0);fdRailSync()}
 const sbox=(id,ph,val,fn,key)=>`<div class="sw"><input ${id?`id="${id}" `:""}placeholder="${ph}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(val)}" oninput="${fn}(this.value);clrShow(this)"${key?` onkeydown="${key}"`:""}><button type="button" class="clr" aria-label="Clear search" style="display:${val?"flex":"none"}" onclick="clrGo(this,'${fn}')">×</button></div>`;
@@ -1236,11 +1271,11 @@ e.innerHTML=h.length?h.map(([d,i])=>{const have=S.foods.some(f=>f.name===d.n);re
 function addDb(i){const d=DB[i];S.foods.push({id:uid(),name:d.n,k:d.k,p:d.p,c:d.c,f:d.f,sg:0});save();render()}
 function vRec(){const names=[...S.foods.map(f=>f.name),...DB.filter(d=>!S.foods.some(f=>f.name===d.n)).map(d=>d.n)];
 const dl=`<datalist id="fl">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`;
-const rows=draft.ings.map((i,k)=>{const f=S.foods.find(x=>x.id===i.fid),U=f?fUnits(f):[];return `<div><div class="ing"><input list="fl" placeholder="Search ingredient" value="${esc(i.name||"")}" onchange="pickIng(${k},this.value)"><input type="number" inputmode="decimal" placeholder="amount" value="${i.g}" oninput="draft.ings[${k}].g=this.value;sum()"><select aria-label="Unit"${f?"":" disabled"} onchange="setIngU(${k},this.selectedIndex)">${f?U.map(x=>`<option${x.u===i.u?" selected":""}>${esc(x.u)}</option>`).join(""):"<option>-</option>"}</select><button class="x" onclick="rmIng(${k})">✕</button></div><small class="ingnut" id="ingnut-${k}"></small><input placeholder="Prep, e.g. diced" value="${esc(i.prep||"")}" oninput="draft.ings[${k}].prep=this.value" style="width:100%;margin:-2px 0 8px"></div>`}).join("");
+const rows=draft.ings.map((i,k)=>{const f=S.foods.find(x=>x.id===i.fid),U=f?fUnits(f):[];return `<div><div class="ing"><input list="fl" placeholder="Search ingredient" value="${esc(i.name||"")}" onchange="pickIng(${k},this.value)"><input type="number" inputmode="decimal" placeholder="amount" value="${i.g}" oninput="draft.ings[${k}].g=this.value;sum()"><select aria-label="Unit"${f?"":" disabled"} onchange="setIngU(${k},this.selectedIndex)">${f?U.map(x=>`<option${x.u===i.u?" selected":""}>${esc(x.u)}</option>`).join(""):"<option>-</option>"}</select><button type="button" class="x" aria-label="Remove ${esc((f&&f.name)||i.name||"ingredient")} from recipe" onclick="rmIng(${k})">✕</button></div><small class="ingnut" id="ingnut-${k}"></small><input placeholder="Prep, e.g. diced" value="${esc(i.prep||"")}" oninput="draft.ings[${k}].prep=this.value" style="width:100%;margin:-2px 0 8px"></div>`}).join("");
 const its=items().filter(i=>i.t==="Recipes");
 // Dormant old recipe list (Edit/Duplicate/Delete rows), hidden behind
 // SHOW_OLD_RECIPE_LIST since the recipe screens merged; see the flag.
-const oldList=SHOW_OLD_RECIPE_LIST?`<div class="card">${its.length?its.map(i=>{const m=mac(i,i.sg);return `<div class="row"><div><b>${esc(i.name)}</b><small>1 serving is ${r(i.sg)} g: ${r(m.k)} kcal, P ${r1(m.p)} C ${r1(m.c)} F ${r1(m.f)}${m.fi!=null?`, fibre ${r1(m.fi)}${i.inc&&i.inc.fi?"+":""}`:""}</small>${i.notes?`<small>${esc(i.notes)}</small>`:""}</div><div style="display:flex;gap:4px;flex:none"><button class="alt" onclick="editRec('${i.id}')">Edit</button><button class="alt" onclick="dupRec('${i.id}')">Duplicate</button><button class="x" onclick="delRec('${i.id}')">Delete</button></div></div>`}).join(""):'<div class="empty">No recipes yet. Add foods first, then combine them here.</div>'}</div>`:"";
+const oldList=SHOW_OLD_RECIPE_LIST?`<div class="card">${its.length?its.map(i=>{const m=mac(i,i.sg),key="recipe:"+i.id,armed=actArm===key;return `<div class="row"><div style="min-width:0"><b>${esc(i.name)}</b><small>1 serving is ${r(i.sg)} g: ${r(m.k)} kcal, P ${r1(m.p)} C ${r1(m.c)} F ${r1(m.f)}${m.fi!=null?`, fibre ${r1(m.fi)}${i.inc&&i.inc.fi?"+":""}`:""}</small>${i.notes?`<small>${esc(i.notes)}</small>`:""}</div><div class="icacts">${icBtn(IC_PENCIL,"Edit "+i.name,`editRec('${i.id}')`)}${icBtn(IC_COPY,"Duplicate "+i.name,`dupRec('${i.id}')`)}${icBtn(IC_BIN,"Delete "+i.name,`icArm('${key}')`,"del"+(armed?" on":""),armed)}</div></div>${armed?`<div class="icconfirmrow">${icConfirm("Delete recipe",`delRec('${i.id}')`,"del")}</div>`:""}`}).join(""):'<div class="empty">No recipes yet. Add foods first, then combine them here.</div>'}</div>`:"";
 return `<h2>${draft.id?"Edit recipe":draft.copiedFrom?"Duplicate recipe":SHOW_OLD_RECIPE_LIST?"Recipes":"Add recipe"}</h2><div class="card">${dl}${draft.copiedFrom&&!draft.id?`<small style="margin-bottom:10px">Copied from ${esc(draft.copiedFrom)} &mdash; tweak anything, then Save recipe to create the new recipe. The original stays as it is.</small>`:""}<input placeholder="Recipe name" value="${esc(draft.name)}" oninput="draft.name=this.value" style="margin-bottom:10px"><textarea placeholder="Notes, e.g. steps or where the recipe came from (optional)" rows="2" oninput="draft.notes=this.value" style="margin-bottom:10px">${esc(draft.notes||"")}</textarea>${rows}
 <button class="alt" onclick="draft.ings.push({fid:'',g:'',name:''});render()">Add ingredient</button>
 <div class="g2" style="margin-top:12px"><input id="rc" type="number" inputmode="decimal" placeholder="Cooked weight in g" value="${draft.cooked}" oninput="draft.cooked=this.value;sum()"><input type="number" inputmode="decimal" placeholder="Servings" value="${draft.servings}" oninput="draft.servings=this.value;sum()"></div>
@@ -1267,7 +1302,7 @@ function rmIng(k){draft.ings.splice(k,1);if(!draft.ings.length)draft.ings.push({
 // the food no longer has falls back to its first unit, a missing food keeps
 // its line with no name/unit.
 function recDraft(x){return{id:x.id,name:x.name,notes:x.notes||"",ings:x.ings.map(i=>{const f=S.foods.find(a=>a.id===i.fid),U=f?fUnits(f):[],m=f&&i.u?U.find(y=>y.u.toLowerCase()===i.u.toLowerCase()):null;return{fid:i.fid,g:i.g,name:f?f.name:"",u:f?(m?m.u:(i.u?U[0].u:baseU(f))):"",prep:i.prep||""}}),cooked:x.cooked||"",servings:x.servings||""}}
-function editRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;recReturn={tab:tab,id:tab==="book"?(bk.id||id):null};bk.act=null;bk.msg="";draft=recDraft(x);tab="rec";add.open=null;mealPushed=false;recOpenHist();render();scrollTo(0,0)}
+function editRec(id){actArm=null;const x=S.recipes.find(a=>a.id===id);if(!x)return;recReturn={tab:tab,id:tab==="book"?(bk.id||id):null};bk.act=null;bk.msg="";draft=recDraft(x);tab="rec";add.open=null;mealPushed=false;recOpenHist();render();scrollTo(0,0)}
 // "<name> copy", numbered ("copy 2", "copy 3", ...) if taken. Duplicating a
 // copy strips its trailing " copy"/" copy N" first, so the next one is the
 // next number rather than "copy copy".
@@ -1275,7 +1310,7 @@ function dupName(name){const taken=new Set(S.recipes.map(r=>r.name.trim().toLowe
 // True when the editor holds anything worth losing: an edit in progress, or
 // a part-typed new/copy recipe.
 function draftDirty(){return!!(draft.id||(draft.name||"").trim()||(draft.notes||"").trim()||String(draft.cooked||"").trim()||String(draft.servings||"").trim()||draft.ings.some(i=>i.fid||(i.name||"").trim()||String(i.g||"").trim()||(i.prep||"").trim()))}
-function dupRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;
+function dupRec(id){actArm=null;const x=S.recipes.find(a=>a.id===id);if(!x)return;
 if(draftDirty()&&!confirm("The recipe editor has unsaved changes. Duplicate anyway and lose them?"))return;
 recReturn={tab:tab,id:tab==="book"?(bk.id||id):null};
 draft=recDraft(x);delete draft.id;draft.name=dupName(x.name);draft.copiedFrom=x.name;
@@ -1295,7 +1330,7 @@ const st=histState();
 if(!SHOW_OLD_RECIPE_LIST&&st&&st.plate==="rec"){recSaveId=x.id;history.back();return}
 if(!SHOW_OLD_RECIPE_LIST){tab="book";bk.id=x.id;bk.msg="";bk.act=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving"}
 render();if(!SHOW_OLD_RECIPE_LIST)scrollTo(0,0)}
-function delRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;S.recipes=S.recipes.filter(a=>a.id!==id);bk.act=null;
+function delRec(id){const x=S.recipes.find(a=>a.id===id);if(!x)return;actArm=null;S.recipes=S.recipes.filter(a=>a.id!==id);bk.act=null;
 if(tab==="book"){histBase();bk.id=null;bk.ing=null;bk.logAmt="1";bk.logUnit="serving";bk.msgT="Deleted";bk.msg=`Deleted ${x.name}.`;save();render();scrollTo(0,bkScroll);return}
 save();render()}
 // Selectable Charts screen. Metrics live in the CH_METRICS registry: each
@@ -1576,9 +1611,9 @@ return `<div class="card"><h3>Averages on logged days · last ${range} days</h3>
 // addW/delW behaviour).
 function vWeight(){const A=[...(S.weights||[])].sort((a,b)=>a.date.localeCompare(b.date));
 return `<div class="card"><h3>Weight</h3><div class="g2"><input id="wd" type="date" value="${today()}"><input id="wk" type="number" inputmode="decimal" step="0.1" placeholder="Weight in kg"></div><button onclick="addW()">Save weight</button></div>
-<div class="card"><h3>Recent weigh-ins</h3>${A.length?A.slice(-5).reverse().map(w=>`<div class="row"><div><b>${chTrim(w.kg)} kg</b><small>${chFD(w.date)}</small></div><button class="x" onclick="delW('${w.date}')">Delete</button></div>`).join(""):'<div class="empty">Nothing yet.</div>'}</div>`}
-function addW(){const v=+$("#wk").value,d=$("#wd").value;if(!(v>0)||!d)return;S.weights=S.weights.filter(w=>w.date!==d);S.weights.push({date:d,kg:v});save();render()}
-function delW(d){S.weights=S.weights.filter(w=>w.date!==d);save();render()}
+<div class="card"><h3>Recent weigh-ins</h3>${A.length?A.slice(-5).reverse().map(w=>{const key="weigh:"+w.date,armed=actArm===key;return `<div class="row"><div style="min-width:0"><b>${chTrim(w.kg)} kg</b><small>${chFD(w.date)}</small></div>${icBtn(IC_BIN,"Delete weigh-in on "+chFD(w.date),`icArm('${key}')`,"del"+(armed?" on":""),armed)}</div>${armed?`<div class="icconfirmrow">${icConfirm("Delete weigh-in",`delW('${w.date}')`,"del")}</div>`:""}`}).join(""):'<div class="empty">Nothing yet.</div>'}</div>`}
+function addW(){actArm=null;const v=+$("#wk").value,d=$("#wd").value;if(!(v>0)||!d)return;S.weights=S.weights.filter(w=>w.date!==d);S.weights.push({date:d,kg:v});save();render()}
+function delW(d){actArm=null;S.weights=S.weights.filter(w=>w.date!==d);save();render()}
 function vChart(){const st=chState(),m=CH_METRICS.find(x=>x.id===st.m)||CH_METRICS[0],range=st.r[m.id],win=chWin(m,range);
 const opts=CH_METRICS.map(x=>`<option value="${x.id}"${x.id===m.id?" selected":""}>${x.label}</option>`).join("");
 const rg=m.ranges.map(n=>`<button type="button" class="${range===n?"":"alt"}" aria-pressed="${range===n}" data-ch-range="${n}" onclick="chSetRange(${n})">${n?n+" days":"All"}</button>`).join("");
