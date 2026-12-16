@@ -439,14 +439,20 @@ const days=[];for(let i=13;i>=0;i--){const d=new Date(d0);d.setDate(d.getDate()-
 return{name:p.name,active:p.id===act,targets:{kcal:S.target||2000,protein_g:r(G.P),carbs_g:r(G.C),fat_g:r(G.F),fibre_g:nt.fi,saturates_max_pct_of_kcal:nt.sa,free_sugars_max_pct_of_kcal:nt.su,salt_max_g:nt.sl},goal:p.gl||null,today:tot(today()),days,weights:[...p.weights].sort((a,b)=>a.date.localeCompare(b.date)).slice(-10)}}));
 const rd=v=>v==null?null:r1(v);
 return{today:today(),weekday:d0.toLocaleDateString("en-GB",{weekday:"long"}),profiles:profs,items:items().map(i=>({id:i.id,name:i.name,type:i.t==="Recipes"?"recipe":"food",[i.bs==="s"?"per_serving":"per100"]:{k:rd(i.per.k),p:rd(i.per.p),c:rd(i.per.c),f:rd(i.per.f),fi:rd(i.per.fi),su:rd(i.per.su),fr:rd(i.per.fr),sa:rd(i.per.sa),sl:rd(i.per.sl)},basis:i.bs==="ml"?"per 100 ml":i.bs==="s"?"per serving":"per 100 g",units:i.units.map(u=>u.u),serving:i.svt,serving_g:r((i.bs==="s"?i.sgw:i.sg)||0)}))}}
-async function sendChat(){const t=chat.draft.trim();if(!t||chat.busy)return;
-chat.msgs.push({role:"user",text:t});chat.draft="";chat.busy=true;chatSave();render();scrollTo(0,document.body.scrollHeight);
+async function sendChat(retry){if(chat.busy)return;
+if(retry==null){const t=chat.draft.trim();if(!t)return;chat.msgs.push({role:"user",text:t});chat.draft=""}
+else chat.msgs.splice(retry,1);
+chat.busy=true;chat.slow=false;chatSave();render();scrollTo(0,document.body.scrollHeight);
+const slowT=setTimeout(()=>{chat.slow=true;render()},12000);
 try{const hist=chat.msgs.filter(m=>!m.err).slice(-12).map(m=>({role:m.role,text:m.text+(m.actions&&!m.done?" (awaiting confirmation)":m.doneText?" ("+m.doneText+")":"")}));
-const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+await token()},body:JSON.stringify({messages:hist,context:chatCtx(),mode:chat.deep?"deep":"auto",deepLeft:Math.max(0,AI_DEEP_LIMIT-aiUse().deep)})});
-const j=await r.json();if(!r.ok)throw new Error(j.error||"Something went wrong");
+const ctl=new AbortController(),stopT=setTimeout(()=>ctl.abort(),40000);
+let r,j=null;
+try{r=await fetch("/api/chat",{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+await token()},body:JSON.stringify({messages:hist,context:chatCtx(),mode:chat.deep?"deep":"auto",deepLeft:Math.max(0,AI_DEEP_LIMIT-aiUse().deep)})});
+j=await r.json().catch(()=>null)}finally{clearTimeout(stopT)}
+if(!r.ok||!j)throw new Error((j&&j.error)||"The AI service didn’t respond. Nothing was logged — tap Try again.");
 aiAdd(j.usage||{});chat.msgs.push({role:"assistant",text:j.reply||"…",tier:j.tier,actions:j.actions&&j.actions.length?j.actions:null})}
-catch(e){chat.msgs.push({role:"assistant",text:"Sorry, I couldn’t answer that. "+e.message,err:true})}
-chat.busy=false;chatSave();render();scrollTo(0,document.body.scrollHeight)}
+catch(e){const m=(e&&e.message)||"";chat.msgs.push({role:"assistant",err:true,text:e&&e.name==="AbortError"?"That took too long, so I stopped waiting. Nothing was logged — tap Try again.":/failed to fetch|load failed|network/i.test(m)?"I couldn’t reach the AI service — you may be offline. Nothing was logged — tap Try again.":"Sorry, I couldn’t answer that. "+(m||"Something went wrong.")})}
+finally{clearTimeout(slowT);chat.busy=false;chat.slow=false;chatSave();render();scrollTo(0,document.body.scrollHeight)}}
 function newChat(){chat.msgs=[];chat.draft="";chatSave();render()}
 function actUnit(it,a){const U=it.units||[];if(a.measure){const x=U.find(y=>y.u.toLowerCase()===String(a.measure).toLowerCase());if(x)return x}
 if(a.unit==="servings")return U.find(y=>y.u==="serving")||null;return U.find(y=>y.u==="g")||null}
@@ -460,8 +466,8 @@ const it=items().find(x=>x.id===id);if(!it)return;const au=actUnit(it,a);if(!au)
 pr.log.push({id:uid(),date:/^\d{4}-\d{2}-\d{2}$/.test(a.date||"")?a.date:today(),meal:MEALS.includes(a.meal)?a.meal:autoMeal(),name:it.name,label:entLabel(it,a.amount,au.u),...mac(it,g)});n++});
 m.done=true;m.doneText=n?`Logged ${n} item${n===1?"":"s"}.`:"Nothing could be logged.";save();chatSave();render()}
 function dismissActions(i){const m=chat.msgs[i];if(!m)return;m.done=true;m.doneText="Dismissed.";chatSave();render()}
-function vChat(){const ms=chat.msgs.map((m,i)=>`<div class="bub ${m.role==="user"?"u":"a"}">${fmt(m.text)}</div>${m.role==="assistant"?(m.tier?`<small style="margin:-4px 0 6px">${m.tier==="deep"?"Thorough answer":"Quick answer"}</small>`:"")+actHTML(m,i):""}`).join("");
-return `<h2>Chat</h2>${ms||'<div class="empty">Ask about your day, get meal ideas, or tell me what you ate, for example “two eggs and toast for breakfast”. I’ll ask you to confirm before anything is logged.</div>'}${chat.busy?'<div class="bub a">Thinking…</div>':""}
+function vChat(){const ms=chat.msgs.map((m,i)=>`<div class="bub ${m.role==="user"?"u":"a"}">${fmt(m.text)}${m.err&&i===chat.msgs.length-1?`<div class="seg" style="margin:8px 0 0"><button onclick="sendChat(${i})"${chat.busy?" disabled":""}>Try again</button></div>`:""}</div>${m.role==="assistant"?(m.tier?`<small style="margin:-4px 0 6px">${m.tier==="deep"?"Thorough answer":"Quick answer"}</small>`:"")+actHTML(m,i):""}`).join("");
+return `<h2>Chat</h2>${ms||'<div class="empty">Ask about your day, get meal ideas, or tell me what you ate, for example “two eggs and toast for breakfast”. I’ll ask you to confirm before anything is logged.</div>'}${chat.busy?`<div class="bub a">${chat.slow?"Still working…":"Thinking…"}</div>`:""}
 <div class="card" style="position:sticky;bottom:calc(58px + env(safe-area-inset-bottom,0px));margin:12px 0 0"><small style="margin-bottom:6px">${aiNote()}</small><textarea id="ci" rows="2" placeholder="Ask a question or tell me what you ate" oninput="chat.draft=this.value">${esc(chat.draft)}</textarea><div class="seg" style="margin:8px 0 0"><button onclick="sendChat()"${chat.busy?" disabled":""}>Send</button><button class="${chat.deep?"":"alt"}" onclick="chat.deep=!chat.deep;render()">${chat.deep?"Deep on":"Deep"}</button><button class="alt" onclick="newChat()">New chat</button></div></div>`}
 let fixMsg="";
 function recalcPast(){const by=new Map(items().map(i=>[i.name.toLowerCase(),i]));let upd=0,still=0;

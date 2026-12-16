@@ -103,17 +103,28 @@ function trim(ctx) {
 }
 
 async function callGemini(key, model, sys, contents) {
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: sys }] },
-      contents,
-      generationConfig: { temperature: 0.3, maxOutputTokens: 1500, responseMimeType: "application/json", responseSchema: SCHEMA },
-    }),
-  });
-  if (!r.ok) { const e = new Error("gemini " + r.status); e.status = r.status; throw e; }
-  return r.json();
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      signal: ctl.signal,
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: sys }] },
+        contents,
+        generationConfig: { temperature: 0.3, maxOutputTokens: 1500, responseMimeType: "application/json", responseSchema: SCHEMA },
+      }),
+    });
+    if (!r.ok) { const e = new Error("gemini " + r.status); e.status = r.status; throw e; }
+    return await r.json();
+  } catch (e) {
+    // A stalled model call counts as 503 so ask() falls back to the other model.
+    if (e && e.name === "AbortError") { const err = new Error("gemini timeout"); err.status = 503; throw err; }
+    throw e;
+  } finally {
+    clearTimeout(t);
+  }
 }
 
 function parse(data) {
