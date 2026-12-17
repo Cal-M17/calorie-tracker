@@ -27,7 +27,8 @@ function norm(p) {
   if (!name || k == null) return null;
   let salt = num(m.salt_100g);
   if (salt == null && num(m.sodium_100g) != null) salt = num(m.sodium_100g) * 2.5;
-  const brand = (p.brands || "").split(",")[0].trim();
+  const rawBrand = Array.isArray(p.brands) ? (p.brands[0] || "") : (p.brands || "").split(",")[0];
+  const brand = String(rawBrand).replace(/^[a-z]{2}:/, "").trim().replace(/-/g, " ");
   const full = brand && !name.toLowerCase().includes(brand.toLowerCase()) ? brand + " " + name : name;
   return {
     code: String(p.code || ""),
@@ -55,14 +56,23 @@ async function getJson(url) {
 const FIELDS = "code,product_name,brands,nutriments,serving_quantity";
 
 async function offSearch(q) {
-  const qs = "search_terms=" + encodeURIComponent(q) + "&search_simple=1&action=process&json=1&page_size=12&fields=" + FIELDS;
-  let j;
+  // Open Food Facts' legacy search endpoint now returns intermittent 503s.
+  // Their Search-a-licious service is the supported full-text search; keep
+  // the legacy UK endpoint only as a last-resort fallback.
+  const search = async (query) => {
+    const qs = "q=" + encodeURIComponent(query) + "&langs=en&page_size=12&fields=" + FIELDS;
+    const j = await getJson("https://search.openfoodfacts.org/search?" + qs);
+    return (j.hits || []).map(norm).filter(Boolean).slice(0, 8);
+  };
   try {
-    j = await getJson("https://uk.openfoodfacts.org/cgi/search.pl?" + qs);
+    const uk = await search(q + ' countries:"en:united-kingdom"');
+    if (uk.length) return uk;
+    return await search(q);
   } catch (e) {
-    j = await getJson("https://world.openfoodfacts.org/cgi/search.pl?" + qs);
+    const qs = "search_terms=" + encodeURIComponent(q) + "&search_simple=1&action=process&json=1&page_size=12&fields=" + FIELDS;
+    const j = await getJson("https://uk.openfoodfacts.org/cgi/search.pl?" + qs);
+    return (j.products || []).map(norm).filter(Boolean).slice(0, 8);
   }
-  return (j.products || []).map(norm).filter(Boolean).slice(0, 8);
 }
 
 async function offCode(code) {
