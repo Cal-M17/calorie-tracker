@@ -268,6 +268,18 @@ button.alt.plon{border-color:var(--ac);color:var(--ac)}
 .plerr{color:var(--dn);font-weight:600;margin:8px 0}
 .pllog{width:100%;margin-top:10px}
 .pladd:focus-visible,.plclear:focus-visible,.pllog:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+/* Manual Quick add form inside Quick log */
+.qaseg{display:flex;gap:3px;background:var(--bg);border:1px solid var(--bd);border-radius:999px;padding:3px;margin-bottom:12px}
+.qaseg button{flex:1;background:transparent;color:var(--mu);border-radius:999px;padding:8px 10px;font-weight:600}
+.qaseg button.on{background:var(--ac);color:var(--on)}
+.qaseg button:focus-visible,.qalog:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.qa label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
+.qa label:first-of-type{margin-top:0}
+.qa .qakcal{font-size:22px;font-weight:700;text-align:center}
+.qa .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.qa .g2{margin-bottom:0}
+.qawarn{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;font-size:13px;margin-top:12px}
+.qalog{width:100%;margin-top:12px}
 /* Selectable Charts screen */
 .chhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
 .chhead h2{margin:0}
@@ -638,12 +650,69 @@ Other:ic('<path d="M8 6.5h11M8 12h11M8 17.5h11"/><circle cx="4.5" cy="6.5" r=".8
 let mealPushed=false;
 const PLUS=[["quick","Quick log",ic('<path d="M13 2.5L5 13.5h6.5l-1 8 8-11H12z"/>')],["food","Add food",ic('<path d="M12 8c-1.6-1.6-6.2-1.4-6.2 4.2 0 3.9 2.5 7.8 4.6 7.8.9 0 1-.5 1.6-.5s.7.5 1.6.5c2.1 0 4.6-3.9 4.6-7.8C18.2 6.6 13.6 6.4 12 8z"/><path d="M12 8c0-2 1.1-3.5 3.2-4.2"/>')],["rec","Add recipe",ic('<path d="M7 14.5a3.8 3.8 0 0 1-.9-7.4A4.6 4.6 0 0 1 12 4a4.6 4.6 0 0 1 5.9 3.1A3.8 3.8 0 0 1 17 14.5V20H7z"/><path d="M7 17.5h10"/>')],["wt","Add weight",ic('<rect x="3.5" y="4" width="17" height="16" rx="3.5"/><path d="M8 9.5a4 4 0 0 1 8 0z"/><path d="M12 9.5l1.8-2"/>')]];
 function plusMenu(){const m=$("#pm");if(!m.hidden){m.hidden=true;return}const hid=NAVD.filter(x=>!NAVSEL.includes(x[0])),bt=a=>`<button class="alt" onclick="plusGo('${a[0]}')">${ic(a[2])}<span>${a[1]}</span></button>`;m.innerHTML=`<div class="pmc" onclick="event.stopPropagation()">${PLUS.map(a=>`<button class="alt" onclick="plusGo('${a[0]}')">${a[2]}<span>${a[1]}</span></button>`).join("")}${hid.length?'<div class="pmd"></div>':""}${hid.map(bt).join("")}</div>`;m.hidden=false}
-function openQuick(){actArm=null;const cur=histState(),up=cur&&cur.plate&&cur.plate!=="base"?(cur.up||1)+1:1;tab="today";add.open="quick";add.meal=autoMeal();add.q="";mealPushed=histPush({plate:"meal",m:"quick",up});render();scrollTo(0,0);setTimeout(()=>{const q=$("#q");if(q)q.focus({preventScroll:true})},0)}
-function setQMeal(v){actArm=null;if(!MEALS.includes(v))return;add.meal=v;add.q="";render()}
+function openQuick(){actArm=null;const cur=histState(),up=cur&&cur.plate&&cur.plate!=="base"?(cur.up||1)+1:1;tab="today";add.open="quick";add.meal=autoMeal();add.q="";mealPushed=histPush({plate:"meal",m:"quick",up});render();scrollTo(0,0);setTimeout(()=>{if(qa.mode!=="search")return;const q=$("#q");if(q)q.focus({preventScroll:true})},0)}
+function setQMeal(v){actArm=null;if(!MEALS.includes(v))return;add.meal=v;add.q="";qa.msg="";qa.err="";render()}
+/* Manual Quick add: type calories/macros straight in, for estimates with
+   no food worth creating. Lives inside Quick log behind a Search foods /
+   Quick add toggle; the meal selector above is shared (add.meal). Typed
+   values live in qa, so switching side, meal or tab and coming back keeps
+   them; logging clears the form and the partner toggle. Blank optional
+   nutrients stay unknown, never zero: fibre/sugars/saturates/salt are
+   null, and blank protein/carbs/fat (which the entries table cannot hold
+   as null) are stored as 0 with an incomplete flag. Inputs update qa and
+   the warning/button via the DOM (qaSync), never render(), so they keep
+   focus while typing. */
+let qa={mode:"search",name:"",k:"",p:"",c:"",f:"",fi:"",serv:"1",alt:false,msg:"",err:""};
+function qaSet(mode){qa.mode=mode==="add"?"add":"search";render();
+if(qa.mode==="search")setTimeout(()=>{const q=$("#q");if(q)q.focus({preventScroll:true})},0)}
+const qaNum=v=>{const t=String(v??"").trim();return t===""?null:+t};
+/* Gentle sanity check only, never a block: warn when all three macros are
+   entered and they imply calories far from the calories typed. */
+function qaWarnTxt(){const k=qaNum(qa.k),p=qaNum(qa.p),c=qaNum(qa.c),f=qaNum(qa.f);
+if(!(k>0)||p==null||c==null||f==null||p<0||c<0||f<0)return"";
+const est=p*4+c*4+f*9;
+return Math.abs(k-est)>Math.max(75,k*0.15)?"Check: those macros add up to about "+r(est)+" kcal, but calories say "+r(k)+". You can still log it.":""}
+function qaSync(){const w=$("#qawarn");if(w){const t=qaWarnTxt();w.textContent=t;w.style.display=t?"":"none"}
+if(qa.err){qa.err="";const e=$("#qaerr");if(e)e.style.display="none"}}
+function qaIn(key,v){qa[key]=v;qa.msg="";const m=$("#qamsg");if(m)m.style.display="none";qaSync()}
+function qaAlt(v){qa.alt=!!v;render()}
+function qaLog(){const k=qaNum(qa.k),p=qaNum(qa.p),c=qaNum(qa.c),f=qaNum(qa.f),fi=qaNum(qa.fi),serv=qaNum(qa.serv);
+const fail=t=>{qa.err=t;qa.msg="";const e=$("#qaerr");if(e){e.textContent=t;e.style.display=""}};
+if(k==null||isNaN(k)||!(k>0))return fail("Enter calories above 0. Nothing was logged.");
+if(serv==null||isNaN(serv)||!(serv>0))return fail("Enter servings above 0, or 1 for a single portion. Nothing was logged.");
+const bad=[["Protein",p],["Carbs",c],["Fat",f],["Fibre",fi]].find(([,v])=>v!=null&&(isNaN(v)||v<0));
+if(bad)return fail(bad[0]+" can’t be negative. Nothing was logged.");
+const alt=qa.alt&&S.profiles.length>1,meal=add.meal,name=(qa.name||"").trim().slice(0,90)||"Quick add";
+const r2=v=>Math.round(v*100)/100,inc={su:1,fr:1,sa:1,sl:1};
+if(p==null)inc.p=1;if(c==null)inc.c=1;if(f==null)inc.f=1;if(fi==null)inc.fi=1;
+const mk=pr=>pr.log.push({id:uid(),date,meal,name,
+label:r1(serv)+" serving"+(serv===1?"":"s")+" \u00b7 Quick add",
+k:r2(k*serv),p:p==null?0:r2(p*serv),c:c==null?0:r2(c*serv),f:f==null?0:r2(f*serv),
+fi:fi==null?null:r2(fi*serv),su:null,fr:null,sa:null,sl:null,inc});
+mk(cp());if(alt)mk(other());
+qa={mode:"add",name:"",k:"",p:"",c:"",f:"",fi:"",serv:"1",alt:false,err:"",
+msg:"Logged "+name+" to "+meal+(date===today()?"":" on "+plDateLab(date))+" for "+cp().name+(alt?" and "+other().name:"")+"."};
+save();render()}
+function qaHTML(m){const alt=qa.alt&&S.profiles.length>1,oth=other(),warn=qaWarnTxt();
+const num=(id,key,label,ph)=>`<div><label for="${id}">${label}</label><input id="${id}" type="number" inputmode="decimal" step="any" min="0" placeholder="${ph}" value="${esc(qa[key])}" oninput="qaIn('${key}',this.value)"></div>`;
+const logLab="Log to "+m+(date===today()?"":" \u00b7 "+plDateLab(date));
+return `<div class="qa">
+<label for="qaname">Name <span>(optional)</span></label>
+<input id="qaname" placeholder="Quick add" value="${esc(qa.name)}" oninput="qaIn('name',this.value)">
+<label for="qak">Calories</label>
+<input id="qak" class="qakcal" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="${esc(qa.k)}" oninput="qaIn('k',this.value)">
+<div class="g3">${num("qap","p","Protein g","Unknown")}${num("qac","c","Carbs g","Unknown")}${num("qaf","f","Fat g","Unknown")}</div>
+<div class="g2">${num("qafi","fi","Fibre g (optional)","Unknown")}${num("qaserv","serv","Servings","1")}</div>
+<div class="qawarn" id="qawarn"${warn?"":' style="display:none"'}>${esc(warn)}</div>
+<small style="margin-top:12px">Anything left blank stays unknown, rather than counting as zero. This logs an entry only \u2014 it doesn’t add a food to your library.</small>
+${S.profiles.length>1?`<label class="pltog"><input type="checkbox" ${alt?"checked":""} onchange="qaAlt(this.checked)">Also log for ${esc(oth.name)}</label>`:""}
+<small class="plmsg" id="qamsg"${qa.msg?"":' style="display:none"'}>${esc(qa.msg)}</small>
+<small class="plerr" id="qaerr"${qa.err?"":' style="display:none"'}>${esc(qa.err)}</small>
+<button type="button" class="qalog" onclick="qaLog()">${esc(logLab)}</button></div>`}
 function quickScreen(L){const m=add.meal,E=L.filter(l=>l.meal===m),T=mealStats(E),day=mealStats(L),K=S.target||2000,dl=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
 return `<div class="mtop"><button class="alt" onclick="closeMeal()">‹ Log</button><div class="mtl"><span class="mi">${PLUS[0][2]}</span><div><b>Quick log</b><small style="margin:0">${dl}</small></div></div></div>
 <div class="card mscr"><select aria-label="Meal" onchange="setQMeal(this.value)">${MEALS.map(x=>`<option${x===m?" selected":""}>${x}</option>`).join("")}</select><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:12px"><div class="big">${r(T.k)} <span>kcal</span></div><small style="margin:0;text-align:right">Day so far ${r(day.k)} of ${K}</small></div><div style="margin-top:10px">${msHTML(T)}</div></div>
-<div class="card">${addBox(m)}</div>
+<div class="card"><div class="qaseg" role="group" aria-label="Quick log type"><button type="button" class="${qa.mode==="search"?"on":""}" aria-pressed="${qa.mode==="search"}" onclick="qaSet('search')">Search foods</button><button type="button" class="${qa.mode==="add"?"on":""}" aria-pressed="${qa.mode==="add"}" onclick="qaSet('add')">Quick add</button></div>${qa.mode==="add"?qaHTML(m):addBox(m)}</div>
 <div class="card"><h3>${m} entries</h3>${E.length?entRows(E):'<div class="empty">Nothing logged yet.</div>'}</div>`}
 function closePlus(){$("#pm").hidden=true}
 function bkSplit(p,c,f){const pk=p*4,ck=c*4,fk=f*9,t=pk+ck+fk||1;return{p:r(pk/t*100),c:r(ck/t*100),f:r(fk/t*100)}}
